@@ -1,4 +1,6 @@
 pub mod account_deletion;
+#[cfg(feature = "collections")]
+pub mod collections;
 #[cfg(feature = "contacts")]
 pub mod contacts;
 #[cfg(feature = "legacy")]
