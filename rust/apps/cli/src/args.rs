@@ -542,6 +542,14 @@ pub enum AlbumCommand {
         #[arg(help = "Album ID or exact name")]
         album: String,
     },
+    #[command(about = "Print an album's public link")]
+    #[command(
+        after_long_help = "Prints the link the Photos apps share: the album's public URL with the album key appended as the fragment. Fails if the album has no public link. Refreshes album metadata first; --offline reads previously synced data. With --json, returns {url}."
+    )]
+    Link {
+        #[arg(help = "Album ID or exact name")]
+        album: String,
+    },
 }
 
 const FILE_HELP: &str = "Refreshes file metadata first; --offline reads previously synced data.

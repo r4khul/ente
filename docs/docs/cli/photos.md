@@ -90,6 +90,14 @@ ente photos file download 1580559962386999 --output ./IMG_0001.jpg
 
 A file selector is a file ID or an exact name; when several files share a name, the CLI lists the candidates and you pick an ID. Download prints `Downloaded "IMG_0001.jpg" to ./IMG_0001.jpg.` and refuses to overwrite an existing file. A Live Photo downloads as a ZIP archive. Lists show 100 results and then print `Showing first 100 results; use --limit N or --all to see more.` on the terminal.
 
+## Share an album's public link
+
+```sh
+ente photos album link Holidays
+```
+
+Prints the link the Photos apps share for an album that already has a public link: the album's public URL with the album key as the `#` fragment. Create or remove public links in the apps; the CLI only prints existing ones. Anyone with the link can open the album, so treat it as a secret.
+
 ## Read as JSON
 
 Lists return arrays and `view` returns one object. IDs are strings; timestamps are RFC 3339 strings in UTC.
@@ -97,13 +105,14 @@ Lists return arrays and `view` returns one object. IDs are strings; timestamps a
 | Command                    | Fields                                                                                                                                                                                                                                                              |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `album list`, `album view` | `id`, `name`, `type` (`album`, `folder`, `favorites`, `uncategorized`, `defaultHidden`, `quicklink`), `visibility` (`visible`, `archived`, `hidden`), `ownerId`, `updatedAt`                                                                                        |
+| `album link`               | `url`                                                                                                                                                                                                                                                               |
 | `file list`, `file view`   | `id`, `name`, `type` (`image`, `video`, `livephoto`), `ownerId`, `albumIds`, `createdAt`, `updatedAt`; nullable `modifiedAt`, `location` (`latitude`, `longitude`), `caption`, `hash`, `dateTime`, `offsetTime`, `visibility`, `durationSeconds`, `width`, `height` |
 | `file download`            | `id`, `output`, `bytes`                                                                                                                                                                                                                                             |
 | `export`                   | See [Automation](./automation.md#export-summary)                                                                                                                                                                                                                    |
 
 ## Read offline
 
-`album list`, `album view`, `file list` and `file view` work with `--offline` using the metadata an earlier online run synced. An online `album list` syncs albums only; run `file list` online for each album whose files you want to read offline. Export and download need the network.
+`album list`, `album view`, `album link`, `file list` and `file view` work with `--offline` using the metadata an earlier online run synced. An online `album list` syncs albums only; run `file list` online for each album whose files you want to read offline. Export and download need the network.
 
 ## Limits
 

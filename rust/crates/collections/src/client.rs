@@ -117,6 +117,8 @@ pub struct Collection {
     pub magic_metadata: Option<EncryptedMetadata>,
     pub pub_magic_metadata: Option<EncryptedMetadata>,
     pub shared_magic_metadata: Option<EncryptedMetadata>,
+    #[serde(default, rename = "publicURLs")]
+    pub public_urls: Vec<PublicUrl>,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
@@ -160,6 +162,13 @@ impl Collection {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Owner {
     pub id: i64,
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct PublicUrl {
+    pub url: String,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }

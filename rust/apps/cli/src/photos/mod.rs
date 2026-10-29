@@ -79,16 +79,7 @@ fn album(command: AlbumCommand, replica: &Replica<'_>, options: &Options) -> Res
             Ok(())
         }),
         AlbumCommand::View { album } => {
-            let album =
-                replica.collections(Some(&album), Some((MAX_CANDIDATES + 1) as i64), |rows| {
-                    select(
-                        rows.collect::<SqliteResult<Vec<_>>>()?,
-                        &album,
-                        "album",
-                        "Use an ID.",
-                        |a| (a.id, a.name.as_deref().unwrap_or("unavailable").to_owned()),
-                    )
-                })?;
+            let album = select_album(replica, &album)?;
             let album = album
                 .value
                 .and_then(AlbumView::try_from)
@@ -99,7 +90,33 @@ fn album(command: AlbumCommand, replica: &Replica<'_>, options: &Options) -> Res
                 output::album(&album)
             }
         }
+        AlbumCommand::Link { album } => {
+            let entry = select_album(replica, &album)?;
+            let album = entry.value.with_context(|| format!("album {}", entry.id))?;
+            let record = replica
+                .album_record(entry.id)?
+                .with_context(|| format!("album {} is missing locally", entry.id))?;
+            let public_url = record
+                .remote
+                .public_urls
+                .first()
+                .with_context(|| format!("album {} has no public link", entry.id))?;
+            let url = ente_collections::public_album_share_url(&public_url.url, &album.key);
+            output::action(options.json, &json!({ "url": url }), &url)
+        }
     }
+}
+
+fn select_album(replica: &Replica<'_>, selector: &str) -> Result<replica::AlbumEntry> {
+    replica.collections(Some(selector), Some((MAX_CANDIDATES + 1) as i64), |rows| {
+        select(
+            rows.collect::<SqliteResult<Vec<_>>>()?,
+            selector,
+            "album",
+            "Use an ID.",
+            |a| (a.id, a.name.as_deref().unwrap_or("unavailable").to_owned()),
+        )
+    })
 }
 
 async fn file(

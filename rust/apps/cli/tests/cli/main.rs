@@ -207,6 +207,7 @@ fn reads_do_not_initialize_storage() {
             vec!["account", "token", "--app", "photos"],
             vec!["photos", "album", "list"],
             vec!["photos", "album", "view", "missing"],
+            vec!["photos", "album", "link", "missing"],
             vec!["photos", "file", "list"],
             vec!["photos", "file", "view", "missing"],
             vec!["photos", "api", "/users/details/v2"],
@@ -1182,6 +1183,8 @@ mod admin;
 
 #[cfg(feature = "museum")]
 mod admin_museum;
+
+mod albums;
 
 mod auth;
 
