@@ -1,0 +1,1 @@
+- Added `auth decode google` to turn a Google Authenticator export QR code into `otpauth://` links.

@@ -71,7 +71,6 @@ dependencies:
   figma_squircle: 0.6.3
   file_picker: 11.0.3
   file_saver: 0.3.1
-  fixnum: 1.1.1
   flutter:
     sdk: flutter
   flutter_animate: 4.5.2
@@ -117,7 +116,6 @@ dependencies:
   path_provider: 2.1.5
   pinput: 5.0.2
   pointycastle: 3.9.1
-  protobuf: 4.2.0
   qr_flutter: 4.1.0
   saf_stream: 2.0.0
   saf_util: 2.0.0

@@ -283,6 +283,40 @@ Writes the decrypted backup to stdout, or a new --output file. --json only forma
         )]
         output: Option<PathBuf>,
     },
+    #[command(about = "Turn another authenticator app's export into otpauth:// links")]
+    Decode {
+        #[command(subcommand)]
+        command: DecodeCommand,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum DecodeCommand {
+    #[command(about = "Decode a Google Authenticator export QR code")]
+    #[command(
+        after_long_help = "Decodes the otpauth-migration:// link behind a QR code from Google Authenticator's Transfer accounts > Export accounts.
+Needs no account or network. Supply LINK, or --input PATH|- to read it from a file or piped stdin.
+Prints one otpauth:// link per line. A large export spans several QR codes; decode each one.
+JSON fields: links, batchId, batchSize, batchIndex.
+
+Examples:
+  ente auth decode google 'otpauth-migration://offline?data=...'
+  zbarimg --raw export.png | ente auth decode google"
+    )]
+    Google {
+        #[arg(
+            value_name = "LINK",
+            conflicts_with = "input",
+            help = "otpauth-migration:// link; defaults to piped stdin"
+        )]
+        link: Option<String>,
+        #[arg(
+            long,
+            value_name = "PATH|-",
+            help = "Read the link from a file, or stdin with -"
+        )]
+        input: Option<PathBuf>,
+    },
 }
 
 #[derive(Subcommand)]

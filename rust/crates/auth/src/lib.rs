@@ -1,5 +1,6 @@
 pub mod backup;
 pub mod code;
+pub mod google_auth;
 pub mod record;
 
 use ente_core::{
@@ -33,6 +34,14 @@ pub enum Error {
     InvalidBackup,
     #[error("unsupported Auth export version")]
     UnsupportedVersion,
+    #[error("not a Google Authenticator export link")]
+    InvalidGoogleAuthPrefix,
+    #[error("unreadable Google Authenticator export")]
+    InvalidGoogleAuthExport,
+    #[error("unsupported Google Authenticator algorithm")]
+    UnsupportedGoogleAuthAlgorithm,
+    #[error("unsupported Google Authenticator code type")]
+    UnsupportedGoogleAuthType,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

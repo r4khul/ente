@@ -50,6 +50,28 @@ pub fn decode_secret(secret: &str) -> Result<SecretVec> {
     Ok(SecretVec::new(std::mem::take(&mut *bytes)))
 }
 
+pub fn encode_secret(secret: &[u8]) -> String {
+    let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    let mut encoded = String::with_capacity(secret.len().div_ceil(5) * 8);
+    let mut buffer = 0u32;
+    let mut bits = 0;
+    for &byte in secret {
+        buffer = (buffer << 8) | u32::from(byte);
+        bits += 8;
+        while bits >= 5 {
+            bits -= 5;
+            encoded.push(alphabet[(buffer >> bits) as usize & 31] as char);
+        }
+    }
+    if bits > 0 {
+        encoded.push(alphabet[(buffer << (5 - bits)) as usize & 31] as char);
+    }
+    while !encoded.len().is_multiple_of(8) {
+        encoded.push('=');
+    }
+    encoded
+}
+
 pub fn totp(
     secret: &[u8],
     time: u64,
@@ -137,6 +159,12 @@ mod tests {
     fn secrets_allow_app_normalization_and_short_keys() {
         let secret = decode_secret("  my= = ====  ").unwrap();
         assert_eq!(&*secret, b"f");
+        assert_eq!(encode_secret(&secret), "MY======");
+        assert_eq!(encode_secret(b"foobar"), "MZXW6YTBOI======");
+        assert_eq!(encode_secret(b"foobarfoob"), "MZXW6YTBOJTG633C");
+        assert_eq!(encode_secret(&[]), "");
+        let bytes: Vec<u8> = (0..=255).collect();
+        assert_eq!(&*decode_secret(&encode_secret(&bytes)).unwrap(), &bytes);
         assert_eq!(totp(&secret, 59, 30, 6, Algorithm::Sha1).unwrap(), "300412");
         assert_eq!(&*decode_secret("mzxw 6ytb").unwrap(), b"fooba");
         for invalid in ["", "!secret!", "AAAA1", "A"] {

@@ -29,6 +29,14 @@ ente auth decrypt "$HOME/Backups/Auth/ente-auth-2026-10-22.json" --output codes.
 
 Prints `Decrypted to codes.txt.` The output is one `otpauth://` link per line. No account or network is needed. Without `--output`, the links go to stdout.
 
+## Decode a Google Authenticator export
+
+```sh
+ente auth decode google 'otpauth-migration://offline?data=...'
+```
+
+In Google Authenticator, open `Transfer accounts > Export accounts` and read a QR code with a QR scanner. Pass the text it shows, or pipe it in: `zbarimg --raw export.png | ente auth decode google`. The output is one `otpauth://` link per line. No account or network is needed. A large export spans several QR codes; decode each one. With `--json`, the result has `links` plus the export's `batchId`, `batchSize` and `batchIndex`, so a script can tell when every QR code has been decoded.
+
 ## Show a current code
 
 ```sh

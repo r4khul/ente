@@ -637,6 +637,121 @@ fn encrypted_export_and_independent_decrypt_keep_artifacts_separate_from_summari
 }
 
 #[test]
+fn google_authenticator_exports_decode_without_an_account() {
+    fn varint(mut value: u64) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        while value >= 0x80 {
+            bytes.push((value as u8 & 0x7f) | 0x80);
+            value >>= 7;
+        }
+        bytes.push(value as u8);
+        bytes
+    }
+    fn field(number: u64, value: u64) -> Vec<u8> {
+        [varint(number << 3), varint(value)].concat()
+    }
+    fn bytes(number: u64, value: &[u8]) -> Vec<u8> {
+        [&varint(number << 3 | 2), &varint(value.len() as u64), value].concat()
+    }
+    let entry = |issuer: &str, algorithm, kind, counter| {
+        bytes(
+            1,
+            &[
+                bytes(1, &[1, 2, 3, 4, 5, 6, 7, 8]),
+                bytes(2, b"alice@example.com"),
+                bytes(3, issuer.as_bytes()),
+                field(4, algorithm),
+                field(5, 1),
+                field(6, kind),
+                field(7, counter),
+            ]
+            .concat(),
+        )
+    };
+    let link = |payload: &[u8]| {
+        format!(
+            "otpauth-migration://offline?data={}",
+            b64::encode(payload)
+                .replace('+', "%2B")
+                .replace('/', "%2F")
+                .replace('=', "%3D")
+        )
+    };
+    let export = link(
+        &[
+            entry("GitHub", 1, 2, 0),
+            entry("Example", 2, 1, 7),
+            field(3, 2),
+            field(4, 1),
+            field(5, 99),
+        ]
+        .concat(),
+    );
+    let expected = "otpauth://totp/GitHub:alice%40example.com?secret=AEBAGBAFAYDQQ===&issuer=GitHub&algorithm=sha1&digits=6&period=30\n\
+        otpauth://hotp/Example:alice%40example.com?secret=AEBAGBAFAYDQQ===&issuer=Example&algorithm=sha256&digits=6&counter=7\n";
+    let home = TestHome::new();
+    let absent_home = home.dir.path().join("absent");
+    let command = |args: &[&str]| {
+        let mut command = home.command(&[&["auth", "decode", "google"], args].concat());
+        command
+            .env_remove("ENTE_CLI_VAULT_KEY")
+            .env("ENTE_CLI_HOME", &absent_home);
+        command
+    };
+    let output = success(command(&[&export]).output().unwrap());
+    assert_eq!(output.stdout, expected.as_bytes());
+    assert!(output.stderr.is_empty());
+    let summary = success(command(&[&export, "--json"]).output().unwrap());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&summary.stdout).unwrap(),
+        json!({
+            "links": expected.lines().collect::<Vec<_>>(),
+            "batchId": 99,
+            "batchSize": 2,
+            "batchIndex": 1,
+        })
+    );
+    let piped = home.with_input(
+        &["auth", "decode", "google", "--input", "-"],
+        format!("{export}\n").as_bytes(),
+    );
+    assert_eq!(success(piped).stdout, expected.as_bytes());
+    let file = home.dir.path().join("export.txt");
+    fs::write(&file, &export).unwrap();
+    let read = success(
+        command(&["--input", file.to_str().unwrap()])
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(read.stdout, expected.as_bytes());
+    assert!(!absent_home.exists());
+    for (args, message) in [
+        (
+            vec!["otpauth://totp/alice?secret=MY"],
+            "not a Google Authenticator export link",
+        ),
+        (
+            vec![link(&entry("GitHub", 4, 2, 0)).as_str()],
+            "unsupported Google Authenticator algorithm",
+        ),
+        (
+            vec!["--input", home.dir.path().join("missing").to_str().unwrap()],
+            "cannot open",
+        ),
+        (
+            vec![format!("{export}\n{export}").as_str()],
+            "decode one export link at a time",
+        ),
+    ] {
+        let output = command(&args).output().unwrap();
+        assert!(failure(&output).contains(message), "{args:?}");
+        assert!(output.stdout.is_empty());
+    }
+    let conflict = command(&[&export, "--input", "-"]).output().unwrap();
+    assert_eq!(conflict.status.code(), Some(2));
+}
+
+#[test]
 fn password_and_destination_errors_are_resolved_before_account_access() {
     let home = TestHome::new();
     let directory = tempfile::tempdir().unwrap();

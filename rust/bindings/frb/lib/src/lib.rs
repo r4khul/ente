@@ -1,5 +1,7 @@
 pub mod account_deletion;
 pub mod accounts;
+#[cfg(feature = "auth")]
+pub mod auth;
 #[cfg(feature = "contacts")]
 pub mod contacts;
 #[cfg(feature = "legacy")]

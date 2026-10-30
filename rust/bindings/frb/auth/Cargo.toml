@@ -6,7 +6,7 @@ edition.workspace = true
 crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
-ente-frb-lib.workspace = true
+ente-frb-lib = { workspace = true, features = ["auth"] }
 flutter_rust_bridge.workspace = true
 
 [lints]

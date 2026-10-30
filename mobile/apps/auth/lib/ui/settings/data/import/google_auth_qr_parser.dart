@@ -1,9 +1,5 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
-import 'package:base32/base32.dart';
 import 'package:ente_auth/models/code.dart';
-import 'package:ente_auth/models/protos/googleauth.pb.dart';
+import 'package:ente_auth/src/rust/third_party/ente_frb_lib/auth.dart' as auth;
 import 'package:logging/logging.dart';
 
 const kGoogleAuthExportPrefix = 'otpauth-migration://offline?data=';
@@ -29,74 +25,14 @@ class GoogleAuthMigration {
       batchSize > 0 && batchIndex >= 0 && batchIndex < batchSize;
 }
 
-List<Code> parseGoogleAuth(String qrCodeData) {
-  return parseGoogleAuthMigration(qrCodeData).codes;
-}
-
 GoogleAuthMigration parseGoogleAuthMigration(String qrCodeData) {
   try {
-    List<Code> codes = <Code>[];
-    final String payload = qrCodeData.substring(kGoogleAuthExportPrefix.length);
-    final Uint8List base64Decoded = base64Decode(Uri.decodeComponent(payload));
-    final MigrationPayload mPayload = MigrationPayload.fromBuffer(
-      base64Decoded,
-    );
-    for (var otpParameter in mPayload.otpParameters) {
-      String otpUrl;
-      String issuer = Uri.encodeComponent(otpParameter.issuer);
-      String account = Uri.encodeComponent(otpParameter.name);
-      var counter = otpParameter.counter;
-      Uint8List bytes = Uint8List.fromList(otpParameter.secret);
-
-      String base32String = base32.encode(bytes);
-      String secret = base32String;
-      int digits = 6;
-      int timer = 30; // default timer, no field in Google Auth
-      Algorithm algorithm = Algorithm.sha1;
-      switch (otpParameter.algorithm) {
-        case MigrationPayload_Algorithm.ALGORITHM_MD5:
-          throw Exception('GoogleAuthImport: MD5 is not supported');
-        case MigrationPayload_Algorithm.ALGORITHM_SHA1:
-          algorithm = Algorithm.sha1;
-          break;
-        case MigrationPayload_Algorithm.ALGORITHM_SHA256:
-          algorithm = Algorithm.sha256;
-          break;
-        case MigrationPayload_Algorithm.ALGORITHM_SHA512:
-          algorithm = Algorithm.sha512;
-          break;
-        case MigrationPayload_Algorithm.ALGORITHM_UNSPECIFIED:
-          algorithm = Algorithm.sha1;
-          break;
-      }
-      switch (otpParameter.digits) {
-        case MigrationPayload_DigitCount.DIGIT_COUNT_EIGHT:
-          digits = 8;
-          break;
-        case MigrationPayload_DigitCount.DIGIT_COUNT_SIX:
-          digits = 6;
-          break;
-        case MigrationPayload_DigitCount.DIGIT_COUNT_UNSPECIFIED:
-          digits = 6;
-      }
-
-      if (otpParameter.type == MigrationPayload_OtpType.OTP_TYPE_TOTP ||
-          otpParameter.type == MigrationPayload_OtpType.OTP_TYPE_UNSPECIFIED) {
-        otpUrl =
-            'otpauth://totp/$issuer:$account?secret=$secret&issuer=$issuer&algorithm=${algorithm.name}&digits=$digits&period=$timer';
-      } else if (otpParameter.type == MigrationPayload_OtpType.OTP_TYPE_HOTP) {
-        otpUrl =
-            'otpauth://hotp/$issuer:$account?secret=$secret&issuer=$issuer&algorithm=${algorithm.name}&digits=$digits&counter=$counter';
-      } else {
-        throw Exception('Invalid OTP type');
-      }
-      codes.add(Code.fromOTPAuthUrl(otpUrl));
-    }
+    final migration = auth.parseGoogleAuthMigration(uri: qrCodeData);
     return GoogleAuthMigration(
-      codes: codes,
-      batchId: mPayload.batchId,
-      batchSize: mPayload.batchSize,
-      batchIndex: mPayload.batchIndex,
+      codes: migration.otpauthUris.map(Code.fromOTPAuthUrl).toList(),
+      batchId: migration.batchId,
+      batchSize: migration.batchSize,
+      batchIndex: migration.batchIndex,
     );
   } catch (e, s) {
     Logger(
