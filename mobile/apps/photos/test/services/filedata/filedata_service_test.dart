@@ -6,9 +6,13 @@ import "package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart"
 import "package:flutter_test/flutter_test.dart";
 import "package:package_info_plus/package_info_plus.dart";
 import "package:path_provider_platform_interface/path_provider_platform_interface.dart";
+import "package:photos/core/event_bus.dart";
+import "package:photos/db/ml/db.dart";
+import "package:photos/events/user_logged_out_event.dart";
 import "package:photos/gateways/files/file_data_gateway.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/filedata/filedata_service.dart";
+import "package:photos/services/filedata/model/file_data.dart";
 import "package:photos/src/rust/api/ml_db_api.dart" as rust;
 import "package:photos/src/rust/frb_generated.dart";
 import "package:shared_preferences/shared_preferences.dart";
@@ -44,34 +48,57 @@ void main() {
     _store.reset();
   });
 
-  test("loads previews from every page of a multi-page sync", () async {
-    final gateway = _FakeGateway([
-      () => [_preview(1, 100), _preview(2, 110)],
-      () => [_preview(3, 120), _mlData(4, 130)],
-      () => [],
-    ]);
-    final service = FileDataService(prefs, gateway);
+  test(
+    "shows a saved page's video previews before the sync finishes",
+    () async {
+      await MLDataDB.instance.putFDStatus([FDStatus.fromJson(_preview(7, 50))]);
+      await prefs.setInt(_cursorKey, 50);
+      final secondPage = Completer<List<Map<String, dynamic>>>();
+      final gateway = _FakeGateway([
+        () => [],
+        () => [
+          _preview(1, 100),
+          _preview(1, 105, type: "mldata"),
+          _preview(4, 110, type: "img_preview"),
+        ],
+        () => secondPage.future,
+        () => [],
+      ]);
+      final service = FileDataService(prefs, gateway);
+      await service.syncFDStatus();
+      expect(service.previewIds.keys, [7]);
 
-    await service.syncFDStatus();
+      final sync = service.syncFDStatus();
+      await pumpEventQueue();
+      expect(gateway.cursors, [50, 50, 110]);
+      expect(service.previewIds.keys, unorderedEquals([7, 1]));
+      secondPage.complete([_preview(2, 120), _preview(2, 130, type: "mldata")]);
+      await sync;
 
-    expect(gateway.cursors, [0, 110, 130]);
-    expect(service.previewIds.keys, unorderedEquals([1, 2, 3]));
-    expect(prefs.getInt(_cursorKey), 130);
-  });
+      expect(gateway.cursors, [50, 50, 110, 130]);
+      expect(service.previewIds.keys, unorderedEquals([7, 1, 2]));
+      expect(prefs.getInt(_cursorKey), 130);
+    },
+  );
 
   test(
-    "keeps saved pages visible when a later page fails and resumes from the saved cursor",
+    "shows stored and saved previews when a later page fails, then resumes from the saved cursor",
     () async {
-      _store.putRows([_preview(7, 50)]);
+      await MLDataDB.instance.putFDStatus([FDStatus.fromJson(_preview(7, 50))]);
+      final secondPage = Completer<List<Map<String, dynamic>>>();
       final gateway = _FakeGateway([
         () => [_preview(1, 100), _preview(2, 110)],
-        () => throw Exception("network"),
+        () => secondPage.future,
         () => [_preview(3, 120)],
         () => [],
       ]);
       final service = FileDataService(prefs, gateway);
 
-      await expectLater(service.syncFDStatus(), throwsException);
+      final sync = service.syncFDStatus();
+      await pumpEventQueue();
+      expect(service.previewIds.keys, unorderedEquals([7, 1, 2]));
+      secondPage.completeError(Exception("network"));
+      await expectLater(sync, throwsException);
 
       expect(service.previewIds.keys, unorderedEquals([7, 1, 2]));
       expect(prefs.getInt(_cursorKey), 110);
@@ -84,132 +111,125 @@ void main() {
     },
   );
 
-  test("shows a saved page's previews before the sync finishes", () async {
-    _store.putRows([_preview(7, 50)]);
-    final secondPage = Completer<List<Map<String, dynamic>>>();
-    final gateway = _FakeGateway([
-      () => [],
-      () => [_preview(1, 100)],
-      () => secondPage.future,
-      () => [],
-    ]);
-    final service = FileDataService(prefs, gateway);
-    await service.syncFDStatus();
-    expect(service.previewIds.keys, [7]);
-
-    final sync = service.syncFDStatus();
-    await pumpEventQueue();
-    expect(gateway.cursors, hasLength(3));
-    expect(service.previewIds.keys, containsAll([7, 1]));
-    secondPage.complete([_preview(2, 110)]);
-    await sync;
-
-    expect(service.previewIds.keys, unorderedEquals([7, 1, 2]));
-  });
-
-  test("loads stored previews when an upload filled the cache first", () async {
-    _store.putRows([_preview(7, 50)]);
-    final gateway = _FakeGateway([
-      () => [_preview(1, 100), _preview(42, 110)],
-      () => throw Exception("network"),
-    ]);
-    final service = FileDataService(prefs, gateway);
-    service.appendPreview(42, "obj-42", 420);
-
-    await expectLater(service.syncFDStatus(), throwsException);
-
-    expect(service.previewIds.keys, unorderedEquals([7, 1, 42]));
-  });
-
   test(
-    "loads stored previews when the first page fails on a cold cache",
+    "loads stored previews and keeps uploaded ones when syncs fail",
     () async {
-      _store.putRows([_preview(7, 50)]);
+      await MLDataDB.instance.putFDStatus([FDStatus.fromJson(_preview(7, 50))]);
       final service = FileDataService(
         prefs,
-        _FakeGateway([() => throw Exception("offline")]),
+        _FakeGateway([
+          () => throw Exception("offline"),
+          () => throw Exception("offline"),
+        ]),
       );
+      service.appendPreview(42, "uploaded", 420);
 
       await expectLater(service.syncFDStatus(), throwsException);
+      expect(service.previewIds.keys, unorderedEquals([7, 42]));
 
-      expect(service.previewIds.keys, [7]);
+      service.appendPreview(43, "uploaded", 430);
+      await expectLater(service.syncFDStatus(), throwsException);
+      expect(service.previewIds.keys, unorderedEquals([7, 42, 43]));
     },
   );
 
   test(
-    "keeps a preview uploaded while the last diff page is in flight",
+    "keeps previews uploaded during a sync unless a stored row replaces them",
     () async {
-      final lastPage = Completer<List<Map<String, dynamic>>>();
+      final page = Completer<List<Map<String, dynamic>>>();
       final gateway = _FakeGateway([
-        () => [_preview(1, 100)],
-        () => lastPage.future,
+        () => [_preview(7, 50)],
+        () => [],
+        () => page.future,
+        () => [],
       ]);
       final service = FileDataService(prefs, gateway);
+      await service.syncFDStatus();
+      final reloadStarted = Completer<void>();
+      final reload = Completer<void>();
+      _store.onPreviewRead = () {
+        reloadStarted.complete();
+        return reload.future;
+      };
 
       final sync = service.syncFDStatus();
       await pumpEventQueue();
-      expect(gateway.cursors, [0, 100]);
+      service.appendPreview(1, "local", 10);
       service.appendPreview(42, "uploaded", 420);
-      expect(service.previewIds, contains(42));
-      lastPage.complete([]);
+      page.complete([_preview(1, 100)]);
+      await reloadStarted.future;
+      expect(service.previewIds[1]!.objectId, "obj-1");
+      service.appendPreview(43, "uploaded", 430);
+      reload.complete();
       await sync;
 
-      expect(service.previewIds.keys, unorderedEquals([1, 42]));
+      expect(service.previewIds.keys, unorderedEquals([7, 1, 42, 43]));
+      expect(service.previewIds[1]!.objectId, "obj-1");
       expect(service.previewIds[42]!.objectId, "uploaded");
     },
   );
 
-  test("keeps a preview uploaded while the cache reloads", () async {
-    final gateway = _FakeGateway([
-      () => [_preview(1, 100)],
-      () => [],
-    ]);
-    final service = FileDataService(prefs, gateway);
-    final reloadStarted = Completer<void>();
-    final reload = Completer<void>();
-    _store.onPreviewRead = () {
-      reloadStarted.complete();
-      return reload.future;
-    };
+  test(
+    "drops the previous account's previews on logout, even mid-sync",
+    () async {
+      final page = Completer<List<Map<String, dynamic>>>();
+      final gateway = _FakeGateway([
+        () => [_preview(1, 100)],
+        () => [],
+        () => [],
+        () => page.future,
+        () => [_preview(2, 200)],
+        () => [],
+      ]);
+      final service = FileDataService(prefs, gateway);
+      Future<void> logout() async {
+        await prefs.remove(_cursorKey);
+        _store.reset();
+        Bus.instance.fire(UserLoggedOutEvent());
+        await pumpEventQueue();
+      }
 
-    final sync = service.syncFDStatus();
-    await reloadStarted.future;
-    service.appendPreview(42, "uploaded", 420);
-    reload.complete();
-    await sync;
+      await service.syncFDStatus();
+      expect(service.previewIds.keys, [1]);
+      final reloadStarted = Completer<void>();
+      final reload = Completer<void>();
+      _store.onPreviewRead = () {
+        reloadStarted.complete();
+        return reload.future;
+      };
 
-    expect(service.previewIds.keys, unorderedEquals([1, 42]));
-  });
+      var sync = service.syncFDStatus();
+      await reloadStarted.future;
+      await logout();
+      expect(service.previewIds, isEmpty);
+      reload.complete();
+      await sync;
+      expect(service.previewIds, isEmpty);
 
-  test("prefers the stored preview over one appended during sync", () async {
-    final page = Completer<List<Map<String, dynamic>>>();
-    final gateway = _FakeGateway([() => page.future, () => []]);
-    final service = FileDataService(prefs, gateway);
-
-    final sync = service.syncFDStatus();
-    await pumpEventQueue();
-    service.appendPreview(1, "local", 10);
-    page.complete([_preview(1, 100)]);
-    await sync;
-
-    expect(service.previewIds[1]!.objectId, "obj-1");
-  });
+      sync = service.syncFDStatus();
+      await logout();
+      service.appendPreview(42, "uploaded", 420);
+      final nextSync = service.syncFDStatus();
+      await pumpEventQueue();
+      expect(gateway.cursors, hasLength(4));
+      page.complete([_preview(5, 150)]);
+      await sync;
+      await nextSync;
+      expect(service.previewIds.keys, unorderedEquals([2, 42]));
+    },
+  );
 }
 
-Map<String, dynamic> _preview(int fileID, int updatedAt) => {
+Map<String, dynamic> _preview(
+  int fileID,
+  int updatedAt, {
+  String type = "vid_preview",
+}) => {
   "fileID": fileID,
   "userID": 1,
-  "type": "vid_preview",
+  "type": type,
   "size": fileID * 10,
   "objectID": "obj-$fileID",
-  "updatedAt": updatedAt,
-};
-
-Map<String, dynamic> _mlData(int fileID, int updatedAt) => {
-  "fileID": fileID,
-  "userID": 1,
-  "type": "mldata",
-  "size": fileID * 10,
   "updatedAt": updatedAt,
 };
 
@@ -230,7 +250,7 @@ class _FakeGateway extends Fake implements FileDataGateway {
 }
 
 class _FakeMlStore extends Fake implements rust.MlStore {
-  final _rows = <int, rust.FdStatus>{};
+  final _rows = <(int, String), rust.FdStatus>{};
   Future<void> Function()? onPreviewRead;
 
   void reset() {
@@ -238,23 +258,10 @@ class _FakeMlStore extends Fake implements rust.MlStore {
     onPreviewRead = null;
   }
 
-  void putRows(List<Map<String, dynamic>> rows) {
-    for (final row in rows) {
-      _rows[row["fileID"] as int] = rust.FdStatus(
-        fileId: row["fileID"] as int,
-        userId: row["userID"] as int,
-        dataType: row["type"] as String,
-        size: row["size"] as int,
-        objectId: row["objectID"] as String?,
-        updatedAt: row["updatedAt"] as int,
-      );
-    }
-  }
-
   @override
   Future<void> putFdStatus({required List<rust.FdStatus> fdStatusList}) async {
     for (final status in fdStatusList) {
-      _rows[status.fileId] = status;
+      _rows[(status.fileId, status.dataType)] = status;
     }
   }
 
