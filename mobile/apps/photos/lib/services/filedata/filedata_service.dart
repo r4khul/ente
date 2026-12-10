@@ -12,6 +12,8 @@ class FileDataService {
   final SharedPreferences _prefs;
   final FileDataGateway _gateway;
   late Map<int, PreviewInfo> previewIds;
+  bool _previewIdsLoaded = false;
+  Map<int, PreviewInfo>? _previewsAppendedDuringSync;
   Future<void>? _syncFDStatusFuture;
 
   FileDataService(this._prefs, this._gateway) {
@@ -22,7 +24,9 @@ class FileDataService {
   // Update the local preview cache without syncing after every upload.
   void appendPreview(int id, String objectId, int objectSize) {
     if (previewIds.containsKey(id)) return;
-    previewIds[id] = PreviewInfo(objectId: objectId, objectSize: objectSize);
+    final preview = PreviewInfo(objectId: objectId, objectSize: objectSize);
+    previewIds[id] = preview;
+    _previewsAppendedDuringSync?[id] = preview;
   }
 
   Future<void> syncFDStatus() {
@@ -45,6 +49,8 @@ class FileDataService {
       _logger.fine("Skipping file data sync in local gallery mode");
       return;
     }
+    final appendedPreviews = <int, PreviewInfo>{};
+    _previewsAppendedDuringSync = appendedPreviews;
     try {
       bool hasMoreData = false;
       do {
@@ -63,14 +69,46 @@ class FileDataService {
         await _prefs.setInt("fd.lastSyncTime", maxUpdatedAt);
         _logger.info('found ${result.length} fd entries');
         hasMoreData = result.isNotEmpty;
-        previewIds = await MLDataDB.instance.getFileIDsVidPreview();
+        if (hasMoreData) {
+          await _cacheSavedPreviews(result, appendedPreviews);
+        }
       } while (hasMoreData);
+      await _reloadPreviewIds(appendedPreviews);
     } catch (e) {
-      if (previewIds.isEmpty) {
-        previewIds = await MLDataDB.instance.getFileIDsVidPreview();
+      if (!_previewIdsLoaded) {
+        await _reloadPreviewIds(appendedPreviews);
       }
       _logger.severe("Failed to syncDiff", e);
       rethrow;
+    } finally {
+      _previewsAppendedDuringSync = null;
     }
+  }
+
+  Future<void> _cacheSavedPreviews(
+    List<FDStatus> statuses,
+    Map<int, PreviewInfo> appendedPreviews,
+  ) async {
+    if (!_previewIdsLoaded) {
+      return _reloadPreviewIds(appendedPreviews);
+    }
+    for (final status in statuses) {
+      final objectID = status.objectID;
+      if (status.type == "vid_preview" && objectID != null) {
+        previewIds[status.fileID] = PreviewInfo(
+          objectId: objectID,
+          objectSize: status.size,
+        );
+      }
+    }
+  }
+
+  Future<void> _reloadPreviewIds(Map<int, PreviewInfo> appendedPreviews) async {
+    final reloaded = await MLDataDB.instance.getFileIDsVidPreview();
+    appendedPreviews.forEach((id, preview) {
+      reloaded.putIfAbsent(id, () => preview);
+    });
+    previewIds = reloaded;
+    _previewIdsLoaded = true;
   }
 }
