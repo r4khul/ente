@@ -222,7 +222,7 @@ class RemoteSyncService {
           Bus.instance.fire(
             SyncStatusUpdate(
               SyncStatus.completedBackup,
-              completed: completedUploads,
+              completed: allFilesAccountedFor ? completedUploads ?? 0 : null,
             ),
           );
         }
