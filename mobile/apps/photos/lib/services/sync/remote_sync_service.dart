@@ -213,8 +213,8 @@ class RemoteSyncService {
         if (filesToBeUploaded.isEmpty) {
           await _uploader.removeStaleFiles();
         }
-        final completedUploads = allFilesAccountedFor ? previousUploads : null;
-        if (_ignoredUploads > 0 || completedUploads != null) {
+        if (_ignoredUploads > 0 ||
+            (allFilesAccountedFor && previousUploads != null)) {
           _logger.info(
             "Ignored $_ignoredUploads files for upload, fire "
             "backup done",
@@ -222,7 +222,7 @@ class RemoteSyncService {
           Bus.instance.fire(
             SyncStatusUpdate(
               SyncStatus.completedBackup,
-              completed: allFilesAccountedFor ? completedUploads ?? 0 : null,
+              completed: allFilesAccountedFor ? previousUploads ?? 0 : null,
             ),
           );
         }
