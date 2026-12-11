@@ -17,17 +17,21 @@ class FileDataService {
   bool _previewIdsLoaded = false;
   Map<int, PreviewInfo>? _previewsAppendedDuringSync;
   int _session = 0;
+  Future<void>? _pageWrite;
   Future<void>? _syncFDStatusFuture;
   int _syncFDStatusSession = 0;
 
   FileDataService(this._prefs, this._gateway) {
     _logger.info("FileDataService constructor called");
     previewIds = <int, PreviewInfo>{};
-    Bus.instance.on<UserLoggedOutEvent>().listen((_) {
-      _session++;
-      previewIds = <int, PreviewInfo>{};
-      _previewIdsLoaded = false;
-    });
+    Bus.instance.on<UserLoggedOutEvent>().listen((_) => clearCache());
+  }
+
+  Future<void> clearCache() async {
+    _session++;
+    previewIds = <int, PreviewInfo>{};
+    _previewIdsLoaded = false;
+    await _pageWrite?.catchError((_) {});
   }
 
   // Update the local preview cache without syncing after every upload.
@@ -85,16 +89,21 @@ class FileDataService {
             maxUpdatedAt = entry["updatedAt"];
           }
         }
-        await MLDataDB.instance.putFDStatus(result);
+        final pageWrite = MLDataDB.instance.putFDStatus(result);
+        _pageWrite = pageWrite;
+        await pageWrite;
+        if (session != _session) return;
         await _prefs.setInt("fd.lastSyncTime", maxUpdatedAt);
         _logger.info('found ${result.length} fd entries');
         hasMoreData = result.isNotEmpty;
         if (hasMoreData) {
           await _cacheSavedPreviews(result, appendedPreviews, session);
         }
+        if (session != _session) return;
       } while (hasMoreData);
       await _reloadPreviewIds(appendedPreviews, session);
     } catch (e) {
+      if (session != _session) return;
       if (!_previewIdsLoaded || previewIds.isEmpty) {
         await _reloadPreviewIds(appendedPreviews, session);
       }
