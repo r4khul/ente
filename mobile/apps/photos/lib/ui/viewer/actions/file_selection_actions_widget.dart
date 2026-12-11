@@ -12,6 +12,7 @@ import "package:modal_bottom_sheet/modal_bottom_sheet.dart";
 import 'package:photos/core/configuration.dart';
 import "package:photos/core/constants.dart";
 import "package:photos/core/event_bus.dart";
+import "package:photos/events/backup_preview_event.dart";
 import "package:photos/events/files_updated_event.dart";
 import "package:photos/events/force_reload_trash_page_event.dart";
 import "package:photos/events/guest_view_event.dart";
@@ -870,6 +871,7 @@ class _FileSelectionActionsWidgetState
   }
 
   Future<void> _onArchiveClick() async {
+    Bus.instance.fire(BackupPreviewClearedEvent(split.ownedByCurrentUser));
     await changeVisibility(
       context,
       split.ownedByCurrentUser,
@@ -888,6 +890,7 @@ class _FileSelectionActionsWidgetState
   }
 
   Future<void> _onHideClick() async {
+    Bus.instance.fire(BackupPreviewClearedEvent(split.ownedByCurrentUser));
     await CollectionsService.instance.hideFiles(
       context,
       split.ownedByCurrentUser,

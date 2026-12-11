@@ -12,6 +12,7 @@ import 'package:photos/db/device_files_db.dart';
 import 'package:photos/db/file_updation_db.dart';
 import 'package:photos/db/files_db.dart';
 import 'package:photos/events/backup_folders_updated_event.dart';
+import 'package:photos/events/backup_preview_event.dart';
 import 'package:photos/events/collection_updated_event.dart';
 import 'package:photos/events/diff_sync_complete_event.dart';
 import 'package:photos/events/files_updated_event.dart';
@@ -43,6 +44,16 @@ import 'package:photos/services/sync/sync_service.dart';
 import 'package:photos/utils/device_storage_error.dart';
 import 'package:photos/utils/network_util.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _BackupProgress {
+  int completed = 0;
+  int beforePass = 0;
+  int deferred = 0;
+  int scheduled = 0;
+  bool retryPending = false;
+
+  int? get completion => retryPending ? null : completed;
+}
 
 class RemoteSyncService {
   final _logger = Logger("RemoteSyncService");
@@ -112,7 +123,12 @@ class RemoteSyncService {
         });
   }
 
-  Future<void> sync({bool silently = false}) async {
+  Future<void> sync({bool silently = false}) => _sync(silently: silently);
+
+  Future<void> _sync({
+    bool silently = false,
+    _BackupProgress? continuation,
+  }) async {
     if (!_config.hasConfiguredAccount()) {
       _logger.info("Skipping remote sync since account is not configured");
       return;
@@ -176,7 +192,11 @@ class RemoteSyncService {
       }
 
       final filesToBeUploaded = await _getFilesToBeUploaded();
-      final hasUploadedFiles = await _uploadFiles(filesToBeUploaded);
+      final progress = continuation ?? _BackupProgress();
+      final allFilesAccountedFor = await _uploadFiles(
+        filesToBeUploaded,
+        progress,
+      );
       if (filesToBeUploaded.isNotEmpty) {
         _logger.info(
           "Files ${filesToBeUploaded.length} queued for upload, completed: "
@@ -185,7 +205,7 @@ class RemoteSyncService {
       } else {
         _logger.info("No files to upload for this session");
       }
-      if (hasUploadedFiles) {
+      if (_completedUploads > 0) {
         await _pullDiff();
         _existingSync?.complete();
         _existingSync = null;
@@ -193,10 +213,15 @@ class RemoteSyncService {
         final hasMoreFilesToBackup = (await _getFilesToBeUploaded()).isNotEmpty;
         _logger.info("hasMoreFilesToBackup?" + hasMoreFilesToBackup.toString());
         if (hasMoreFilesToBackup) {
-          await sync();
+          await _sync(continuation: progress);
         } else {
           _logger.info("Fire backup completed event");
-          Bus.instance.fire(SyncStatusUpdate(SyncStatus.completedBackup));
+          Bus.instance.fire(
+            SyncStatusUpdate(
+              SyncStatus.completedBackup,
+              completed: progress.completion,
+            ),
+          );
         }
       } else {
         if (filesToBeUploaded.isEmpty) {
@@ -207,7 +232,12 @@ class RemoteSyncService {
             "Ignored $_ignoredUploads files for upload, fire "
             "backup done",
           );
-          Bus.instance.fire(SyncStatusUpdate(SyncStatus.completedBackup));
+          Bus.instance.fire(
+            SyncStatusUpdate(
+              SyncStatus.completedBackup,
+              completed: allFilesAccountedFor ? progress.completion : null,
+            ),
+          );
         }
         _existingSync?.complete();
         _existingSync = null;
@@ -235,6 +265,9 @@ class RemoteSyncService {
       }
     } finally {
       _isExistingSyncSilent = false;
+      if (continuation == null && _existingSync == null && !isProcessBg) {
+        scheduleMicrotask(() => Bus.instance.fire(BackupPreviewClearedEvent()));
+      }
     }
   }
 
@@ -269,7 +302,9 @@ class RemoteSyncService {
     _logger.info("Pulling remote diff");
     final isFirstSync = !_collectionsService.hasSyncedCollections();
     if (isFirstSync && !_isExistingSyncSilent) {
-      Bus.instance.fire(SyncStatusUpdate(SyncStatus.applyingRemoteDiff));
+      Bus.instance.fire(
+        SyncStatusUpdate(SyncStatus.applyingRemoteDiff, run: _existingSync),
+      );
     }
     await _collectionsService.sync();
     // Older clients may need collection diffs replayed from feature cutoffs.
@@ -323,7 +358,9 @@ class RemoteSyncService {
       "since: $sinceTime",
     );
     if (!_isExistingSyncSilent) {
-      Bus.instance.fire(SyncStatusUpdate(SyncStatus.applyingRemoteDiff));
+      Bus.instance.fire(
+        SyncStatusUpdate(SyncStatus.applyingRemoteDiff, run: _existingSync),
+      );
     }
     final diff = await _diffFetcher.getEncryptedFilesDiff(
       collectionID,
@@ -712,7 +749,10 @@ class RemoteSyncService {
     return filesToBeUploaded;
   }
 
-  Future<bool> _uploadFiles(List<EnteFile> filesToBeUploaded) async {
+  Future<bool> _uploadFiles(
+    List<EnteFile> filesToBeUploaded,
+    _BackupProgress progress,
+  ) async {
     final int ownerID = _config.getUserID()!;
     final updatedFileIDs = await _db.getUploadedFileIDsToBeUpdated(ownerID);
     if (updatedFileIDs.isNotEmpty) {
@@ -722,10 +762,23 @@ class RemoteSyncService {
     _completedUploads = 0;
     _ignoredUploads = 0;
     final int toBeUploaded = filesToBeUploaded.length + updatedFileIDs.length;
+    progress.beforePass = progress.completed;
+    progress.deferred = filesToBeUploaded.length;
+    progress.retryPending = false;
 
     if (toBeUploaded > 0) {
       Bus.instance.fire(
-        SyncStatusUpdate(SyncStatus.preparingForUpload, total: toBeUploaded),
+        SyncStatusUpdate(
+          SyncStatus.preparingForUpload,
+          run: _existingSync,
+          total: toBeUploaded,
+          backupProgress: progress.completed == 0
+              ? null
+              : (
+                  completed: progress.completed,
+                  total: progress.completed + toBeUploaded,
+                ),
+        ),
       );
       await _uploader.verifyMediaLocationAccess();
       await _uploader.checkNetworkForUpload();
@@ -752,13 +805,16 @@ class RemoteSyncService {
             (await _collectionsService.getOrCreateForPath(
               file.deviceFolder ?? 'Unknown Folder',
             )).id;
-        _uploadFile(file, collectionID, futures);
+        _uploadFile(file, collectionID, futures, progress);
+        progress.deferred--;
       } catch (_) {}
     }
 
-    for (final uploadedFileID in updatedFileIDs) {
+    for (final (index, uploadedFileID) in updatedFileIDs.indexed) {
       if (shouldThrottleUpload &&
           futures.length >= kMaximumPermissibleUploadsInThrottledMode) {
+        progress.deferred += updatedFileIDs.length - index;
+        progress.retryPending = true;
         break;
       }
       try {
@@ -781,6 +837,7 @@ class RemoteSyncService {
             fileInCollectionOwnedByUser,
             fileInCollectionOwnedByUser.collectionID!,
             futures,
+            progress,
           );
         }
       } catch (_) {}
@@ -802,26 +859,40 @@ class RemoteSyncService {
       // Do nothing
     }
 
-    return _completedUploads > 0;
+    return _completedUploads + _ignoredUploads == toBeUploaded;
   }
 
-  void _uploadFile(EnteFile file, int collectionID, List<Future> futures) {
+  void _uploadFile(
+    EnteFile file,
+    int collectionID,
+    List<Future> futures,
+    _BackupProgress progress,
+  ) {
     final future = _uploader
         .upload(file, collectionID)
         .then((uploadedFile) {
-          return _onFileUploaded(uploadedFile);
+          return _onFileUploaded(uploadedFile, progress);
         })
         .onError((error, stackTrace) {
+          if (Platform.isIOS &&
+              error is InvalidFileError &&
+              error.reason == InvalidReason.sourceFileMissing) {
+            progress.retryPending = true;
+          }
           return _onFileUploadError(error, stackTrace, file);
         });
     futures.add(future);
+    progress.scheduled = futures.length;
   }
 
-  Future<void> _onFileUploaded(EnteFile file) async {
+  Future<void> _onFileUploaded(EnteFile file, _BackupProgress progress) async {
     Bus.instance.fire(
       CollectionUpdatedEvent(file.collectionID, [file], "fileUpload"),
     );
     _completedUploads++;
+    if (file.isUploaded && (file.updationTime ?? -1) != -1) {
+      progress.completed++;
+    }
     final toBeUploadedInThisSession = _uploader.getCurrentSessionUploadCount();
     if (toBeUploadedInThisSession == 0) {
       return;
@@ -841,8 +912,16 @@ class RemoteSyncService {
     Bus.instance.fire(
       SyncStatusUpdate(
         SyncStatus.inProgress,
+        run: _existingSync,
         completed: _completedUploads,
         total: toBeUploadedInThisSession,
+        backupProgress: (
+          completed: progress.completed,
+          total:
+              progress.beforePass +
+              progress.deferred +
+              min(progress.scheduled, toBeUploadedInThisSession),
+        ),
       ),
     );
   }
