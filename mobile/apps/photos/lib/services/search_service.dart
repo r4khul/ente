@@ -306,7 +306,7 @@ class SearchService {
     int? day,
   }) async {
     final ranges = calendarRanges(
-      currentYear: currentYear,
+      currentYear: year != null && month != null ? year : currentYear,
       year: year,
       month: month,
       day: day,
