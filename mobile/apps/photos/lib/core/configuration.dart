@@ -253,6 +253,7 @@ class Configuration implements LockScreenHost, AccountSettingsHost {
           // ignore
         }
       }
+      await fileDataService.clearCache();
     }
 
     if (Platform.isIOS) {
