@@ -13,6 +13,7 @@ import 'package:media_extension/media_extension.dart';
 import "package:media_extension/media_extension_action_types.dart";
 import "package:photos/core/configuration.dart";
 import "package:photos/core/event_bus.dart";
+import "package:photos/events/backup_preview_event.dart";
 import "package:photos/events/file_uploaded_event.dart";
 import "package:photos/events/guest_view_event.dart";
 import "package:photos/models/collection/collection.dart";
@@ -644,6 +645,7 @@ class FileAppBarState extends State<FileAppBar> {
 
   Future<void> _handleHideRequest(BuildContext context) async {
     try {
+      Bus.instance.fire(BackupPreviewClearedEvent([widget.file]));
       final hideResult = await CollectionsService.instance.hideFiles(context, [
         widget.file,
       ]);
@@ -670,6 +672,9 @@ class FileAppBarState extends State<FileAppBar> {
   Future<void> _toggleFileArchiveStatus(EnteFile file) async {
     final bool isArchived =
         widget.file.magicMetadata.visibility == archiveVisibility;
+    if (!isArchived) {
+      Bus.instance.fire(BackupPreviewClearedEvent([widget.file]));
+    }
     await changeVisibility(context, [
       widget.file,
     ], isArchived ? visibleVisibility : archiveVisibility);

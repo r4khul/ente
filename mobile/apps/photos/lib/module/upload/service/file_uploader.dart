@@ -15,6 +15,7 @@ import 'package:photos/core/event_bus.dart';
 import "package:photos/core/network/network.dart";
 import 'package:photos/db/files_db.dart';
 import 'package:photos/db/upload_locks_db.dart';
+import "package:photos/events/backup_preview_event.dart";
 import "package:photos/events/backup_updated_event.dart";
 import "package:photos/events/file_uploaded_event.dart";
 import 'package:photos/events/files_updated_event.dart';
@@ -37,6 +38,7 @@ import "package:photos/module/upload/upload_data.dart";
 import "package:photos/module/upload/upload_metadata.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/account/user_service.dart";
+import "package:photos/services/app_lifecycle_service.dart";
 import 'package:photos/services/collections_service.dart';
 import 'package:photos/services/file_magic_service.dart';
 import "package:photos/services/process_activity.dart"
@@ -824,6 +826,12 @@ class FileUploader {
         }
         await _uploadLocks.deleteMultipartTrack(lockKey);
 
+        if (!forcedUpload &&
+            !isUpdatedFile &&
+            _processType == ProcessType.foreground &&
+            AppLifecycleService.instance.isForeground) {
+          await emitBackupPreview(remoteFile, mediaUploadData);
+        }
         Bus.instance.fire(
           LocalPhotosUpdatedEvent([remoteFile], source: "uploadCompleted"),
         );
@@ -880,6 +888,29 @@ class FileUploader {
       } catch (e, s) {
         _logger.warning("Failed to release upload lock for ${file.tag}", e, s);
       }
+    }
+  }
+
+  @visibleForTesting
+  Future<void> emitBackupPreview(EnteFile file, MediaUploadData media) async {
+    final thumbnail = media.thumbnail;
+    if (media.isDeleted ||
+        thumbnail == null ||
+        SyncService.instance.largeBackupSessionTracker.isStandbyScreenActive) {
+      return;
+    }
+    try {
+      final current = await FilesDB.instance.getUploadedFile(
+        file.uploadedFileID!,
+        file.collectionID!,
+      );
+      if (current != null &&
+          current.hash == media.fileHash &&
+          AppLifecycleService.instance.isForeground) {
+        Bus.instance.fire(BackupPreviewEvent(current, thumbnail: thumbnail));
+      }
+    } catch (e, s) {
+      _logger.warning("Could not emit backup preview", e, s);
     }
   }
 

@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:logging/logging.dart";
 import 'package:photos/events/event.dart';
 
@@ -8,6 +10,8 @@ class SyncStatusUpdate extends Event {
   final int? completed;
   final int? total;
   final bool wasStopped;
+  final ({int completed, int total})? backupProgress;
+  final Completer<void>? _run;
   @override
   final String reason;
   final Error? error;
@@ -18,12 +22,16 @@ class SyncStatusUpdate extends Event {
     this.completed,
     this.total,
     this.wasStopped = false,
+    this.backupProgress,
+    Completer<void>? run,
     this.reason = "",
     this.error,
-  }) {
+  }) : _run = run {
     _logger.info("Creating sync status: " + status.toString());
     timestamp = DateTime.now().microsecondsSinceEpoch;
   }
+
+  bool get isRemoteSyncActive => _run?.isCompleted == false;
 }
 
 enum SyncStatus {
