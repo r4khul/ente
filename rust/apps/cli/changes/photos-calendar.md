@@ -1,0 +1,1 @@
+- Find photos by year, month or day with `photos file list --calendar`.

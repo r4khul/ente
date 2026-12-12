@@ -7,6 +7,7 @@ use clap::{
 use clap_complete::Shell;
 use ente_location::Coordinate;
 use ente_photos::{
+    calendar::CalendarFilter,
     discover::{CATEGORIES, Category},
     similar_images::{DEFAULT_DISTANCE, DISTANCE_RANGE},
 };
@@ -690,7 +691,7 @@ createdAt, updatedAt (RFC3339 timestamp strings).
 Nullable fields: modifiedAt (RFC3339 string); location ({latitude, longitude}, numbers);
 caption, hash, dateTime, offsetTime, visibility (strings); durationSeconds, width, height, sizeBytes (integers).
 dateTime and offsetTime retain the stored metadata strings. sizeBytes is the stored size reported by the server.
-A file's date is dateTime when recorded, otherwise createdAt in this computer's time zone. --since, --before, --sort date and the DATE column use it.
+A file's date is dateTime when recorded, otherwise createdAt in this computer's time zone. --since, --before, --calendar, --sort date and the DATE column use it.
 hash comes from Ente's stored metadata. For Live Photos, it can contain the image and video hashes separated by a colon.";
 
 #[derive(Subcommand)]
@@ -699,7 +700,7 @@ pub enum FileCommand {
     #[command(after_long_help = FILE_HELP)]
     List {
         #[command(flatten)]
-        query: FileQuery,
+        query: Box<FileQuery>,
         #[command(flatten)]
         list: ListArgs,
     },
@@ -846,6 +847,14 @@ pub struct FileQuery {
         long_help = "Include files dated before this date or time. Accepts a date such as 2024-06-01, a date and time such as 2024-06-01T10:00, or RFC3339 with a timezone, which is read in this computer's time zone. Compares the file's date."
     )]
     pub before: Option<i64>,
+    #[arg(
+        long,
+        value_name = "DATE",
+        value_parser = crate::dates::parse_calendar,
+        help = "Find files by year, month or day",
+        long_help = "Find files by year, month or day. Use MM or MM-DD to search across years, or YYYY for a whole year. These searches cover 1970 through next year. Use YYYY-MM or YYYY-MM-DD for a specific month or day from 1900 through 2100."
+    )]
+    pub calendar: Option<CalendarFilter>,
     #[arg(
         long,
         value_name = "TEXT",

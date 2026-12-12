@@ -690,6 +690,8 @@ fn file_lists_handle_size_and_date_boundaries() {
         (vec!["--since", "2024-06-01T00:00:00Z"], vec![2, 3]),
         (vec!["--before", "2024-06-01T00:00:00Z"], vec![1, 4, 5]),
         (vec!["--since", "2024-03-10T00:00:00Z"], vec![2, 3, 4]),
+        (vec!["--calendar", "2024-03", "--search", "jpg"], vec![4]),
+        (vec!["--search", "beach", "--calendar", "2024-03"], vec![]),
         (vec!["--no-location"], vec![2, 3, 4, 5]),
         (vec!["--near", "60,3", "--radius", "60"], vec![1]),
         (vec!["--near", "60,3", "--radius", "50"], vec![]),
@@ -729,6 +731,8 @@ fn file_lists_handle_size_and_date_boundaries() {
     assert!(String::from_utf8_lossy(&output.stdout).contains("1.1 KB (1126 bytes)"));
     for (args, message) in [
         (vec!["--search", "  "], "supply search text"),
+        (vec!["--calendar", "2-01"], "--calendar"),
+        (vec!["--calendar", "2023-02-29"], "--calendar"),
         (vec!["--near", "1,2"], "--radius <KM>"),
         (vec!["--radius", "5"], "--near <LAT,LON>"),
         (vec!["--near", "1 2", "--radius", "5"], "use LAT,LON"),
@@ -901,6 +905,9 @@ fn file_dates_follow_the_photos_own_clock() {
         assert_eq!(ids("UTC", &["--since", "2024-06-01"]), [1]);
         assert_eq!(ids("UTC", &["--before", "2024-06-01"]), [2, 3]);
         assert_eq!(ids("Asia/Kolkata", &["--since", "2024-06-01"]), [1, 3]);
+        assert_eq!(ids("UTC", &["--calendar", "06-01"]), [1]);
+        assert_eq!(ids("Asia/Kolkata", &["--calendar", "06-01"]), [1, 3]);
+        assert_eq!(ids("UTC", &["--calendar", "2024-05-31"]), [2, 3]);
         assert_eq!(ids("UTC", &["--since", "2024-05-31T21:00"]), [1, 2]);
         let instant = ["--since", "2024-05-31T20:00:00Z"];
         assert_eq!(ids("UTC", &instant), [1, 2, 3]);
