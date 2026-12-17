@@ -1,0 +1,1 @@
+- Fixed videos going back to where picture in picture started after you close it.

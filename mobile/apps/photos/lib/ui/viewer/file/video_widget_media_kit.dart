@@ -163,6 +163,7 @@ class _VideoWidgetMediaKitState extends State<VideoWidgetMediaKit>
         if (!isSupported || !mounted) return;
         _isPipSupported = true;
         EntePip.addRestoreHandler(_handlePipRestore);
+        EntePip.addCloseHandler(_handlePipClose);
         _publishPipState();
       });
     }
@@ -244,6 +245,7 @@ class _VideoWidgetMediaKitState extends State<VideoWidgetMediaKit>
   void dispose() {
     _videoLoad++;
     EntePip.removeRestoreHandler(_handlePipRestore);
+    EntePip.removeCloseHandler(_handlePipClose);
     widget.pipController?.clear(this);
     _streamSwitchedSubscription?.cancel();
     _guestViewEventSubscription.cancel();
@@ -463,6 +465,23 @@ class _VideoWidgetMediaKitState extends State<VideoWidgetMediaKit>
       play: player.play,
       pause: player.pause,
     );
+  }
+
+  Future<void> _handlePipClose(String path, Duration position) async {
+    bool canKeepPosition() =>
+        mounted && path == _playingPreviewPath && !player.state.playing;
+    if (!canKeepPosition()) return;
+    try {
+      if (player.state.duration == Duration.zero) {
+        await player.stream.duration.firstWhere(
+          (duration) => duration > Duration.zero,
+        );
+        if (!canKeepPosition()) return;
+      }
+      await player.seek(position);
+    } catch (e) {
+      _logger.info("Could not keep the picture in picture position: $e");
+    }
   }
 
   Future<void> _resumeFromPipIfNeeded() async {
