@@ -37,6 +37,11 @@ internal interface PipOwner {
         positionMs: Long,
         isPlaying: Boolean,
     )
+
+    fun closed(
+        path: String,
+        positionMs: Long,
+    )
 }
 
 internal data class PipVideo(
@@ -135,7 +140,7 @@ class PipActivity :
         super.onStop()
         isStopped = true
         if (!isInPictureInPictureMode) {
-            close()
+            dismiss()
             return
         }
         resumeOnStart = player.playWhenReady
@@ -144,6 +149,7 @@ class PipActivity :
 
     override fun onDestroy() {
         if (instance.get() === this) {
+            reportDismissed()
             instance.clear()
             end("CLOSED")
         }
@@ -166,7 +172,7 @@ class PipActivity :
                 player.play()
                 completeStart()
             }
-            isStopped -> close()
+            isStopped -> dismiss()
             else -> restoreIfExpanded()
         }
     }
@@ -254,6 +260,16 @@ class PipActivity :
         packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
         close()
         restoring?.owner?.restore(restoring.path, positionMs, wasPlaying)
+    }
+
+    private fun dismiss() {
+        reportDismissed()
+        close()
+    }
+
+    private fun reportDismissed() {
+        val dismissed = video.takeIf { instance.get() === this && hasEnteredPip && pending == null }
+        dismissed?.owner?.closed(dismissed.path, player.currentPosition)
     }
 
     private fun close(

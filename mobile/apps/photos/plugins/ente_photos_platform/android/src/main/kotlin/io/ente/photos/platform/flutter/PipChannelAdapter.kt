@@ -125,19 +125,51 @@ internal class PipChannelAdapter :
     ) {
         val arguments =
             mapOf("path" to path, "positionMs" to positionMs, "isPlaying" to isPlaying)
-        whenHostFocused { channel.invokeMethod("restore", arguments) }
+        whenHostFocused(onTimeout = { closed(path, positionMs) }) {
+            channel.invokeMethod(
+                "restore",
+                arguments,
+                object : MethodChannel.Result {
+                    override fun success(result: Any?) {
+                        if (result != true) closed(path, positionMs)
+                    }
+
+                    override fun error(
+                        errorCode: String,
+                        errorMessage: String?,
+                        errorDetails: Any?,
+                    ) {
+                        closed(path, positionMs)
+                    }
+
+                    override fun notImplemented() = Unit
+                },
+            )
+        }
     }
 
-    private fun whenHostFocused(action: () -> Unit) {
+    override fun closed(
+        path: String,
+        positionMs: Long,
+    ) {
+        channel.invokeMethod("closed", mapOf("path" to path, "positionMs" to positionMs))
+    }
+
+    private fun whenHostFocused(
+        onTimeout: () -> Unit,
+        action: () -> Unit,
+    ) {
         val view = activity?.window?.decorView
         if (view == null || view.hasWindowFocus()) {
             action()
             return
         }
+        var hasFocused = false
         val listener =
             object : ViewTreeObserver.OnWindowFocusChangeListener {
                 override fun onWindowFocusChanged(hasFocus: Boolean) {
                     if (!hasFocus) return
+                    hasFocused = true
                     view.viewTreeObserver.removeOnWindowFocusChangeListener(this)
                     view.post(action)
                 }
@@ -145,6 +177,7 @@ internal class PipChannelAdapter :
         view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
         handler.postDelayed({
             view.viewTreeObserver.removeOnWindowFocusChangeListener(listener)
+            if (!hasFocused) onTimeout()
         }, RESTORE_TIMEOUT_MS)
     }
 
