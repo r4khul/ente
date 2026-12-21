@@ -5,15 +5,19 @@ description: Frequently asked questions about using Ente Photos in gallery mode 
 
 # Gallery Mode
 
+> [!IMPORTANT]
+>
+> Gallery mode is discontinued. The welcome screen no longer shows **Continue without an account**. If you already use gallery mode, it keeps working on your phone. After you sign in or reinstall the app, gallery mode is no longer available. Contact [support@ente.com](mailto:support@ente.com) if you need help.
+
 ## Getting Started {#getting-started}
 
 ### How do I use Ente without creating an account? {#use-without-account}
 
-On the welcome screen, tap **Continue without account**. Grant photo library access when prompted. You can now browse your device photos, use face recognition, magic search, and other on-device features without signing up.
+You can't anymore. Gallery mode is discontinued, so Ente Photos needs an account. If you already use gallery mode, it keeps working on your phone.
 
-### Why don't I see the "Continue without account" button? {#no-offline-button}
+### Why don't I see the "Continue without an account" button? {#no-offline-button}
 
-The gallery mode option is controlled by a feature flag. If you don't see the button, make sure you're running the latest version of Ente Photos. If it still doesn't appear, the feature may not be available in your region yet.
+Gallery mode is discontinued, so the welcome screen no longer shows **Continue without an account**. Contact [support@ente.com](mailto:support@ente.com) if you need help.
 
 ### What permissions does Ente need in gallery mode? {#offline-permissions}
 
@@ -91,11 +95,11 @@ People (face groups) built in gallery mode are not kept after you sign up. See [
 
 While signed in, face recognition and Magic search index photos backed up to Ente. Local photos that have not been backed up are not automatically included, even if you can see them in the device gallery.
 
-Gallery Mode provides local-photo indexing in the mobile app while signed out. There is currently no combined mode that indexes both an Ente library and unbacked local photos while signed in. See [which photos are indexed](/photos/features/search-and-discovery/machine-learning#which-photos-are-indexed).
+If you already use gallery mode, it keeps indexing local photos on your phone. There is currently no combined mode that indexes both an Ente library and unbacked local photos while signed in. See [which photos are indexed](/photos/features/search-and-discovery/machine-learning#which-photos-are-indexed).
 
 ### Can I go back to gallery mode after signing up? {#return-to-offline}
 
-Once you sign in to an Ente account, the app operates in signed-in mode. To return to gallery mode, you would need to sign out.
+No. Once you sign in to an Ente account, the app operates in signed-in mode. Gallery mode is discontinued, so signing out takes you to the welcome screen.
 
 ## Troubleshooting {#troubleshooting}
 

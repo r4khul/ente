@@ -1,22 +1,17 @@
 ---
 title: Gallery mode
-description: Use Ente Photos as a gallery app without an account
+description: How gallery mode works if you already use it
 ---
 
 # Gallery mode
 
-Ente Photos can be used as a gallery app on your phone without creating an account. This is called **gallery mode**. It gives you a private, on-device photo gallery with smart features like face recognition and natural language search, all without uploading anything to the cloud.
+> [!IMPORTANT]
+>
+> Gallery mode is discontinued. The welcome screen no longer shows **Continue without an account**. If you already use gallery mode, it keeps working on your phone. After you sign in or reinstall the app, gallery mode is no longer available. Contact [support@ente.com](mailto:support@ente.com) if you need help.
 
-> **Availability**: Gallery mode is available on the **Ente Photos mobile app** (iOS and Android).
+In **gallery mode**, Ente Photos works as a gallery app on your phone without an account. It gives you a private, on-device photo gallery with smart features like face recognition and natural language search, all without uploading anything to the cloud.
 
-## Getting started
-
-![Welcome screen on Ente Photos mobile with Continue without an account highlighted](https://docs-assets.ente.com/screenshots/phone-gallery-mode-continue-callout.png){width=320px}
-
-1. Download Ente Photos from the App Store or Google Play
-2. On the welcome screen, tap **Continue without account**
-3. Grant Ente access to your photo library when prompted
-4. Your device photos appear in the gallery, organized by date
+> **Availability**: Gallery mode is only for people who already use it on the **Ente Photos mobile app** (iOS and Android).
 
 Ente scans your device for photos and videos and groups them by their native album or folder (Camera, Screenshots, WhatsApp Images, etc.). These appear in the **Albums** tab as device folders you can browse.
 
@@ -82,7 +77,3 @@ After signing up:
 - ML and magic search will only run for backed up photos; indexes built in gallery mode are not preserved
 - All cloud features (sharing, cross-device sync, etc.) become available
 - Shared albums become available under the "Shared" and "Received" tabs in the Albums section
-
-## Going back
-
-If you entered gallery mode from the welcome screen and haven't signed up, pressing the back button on the home screen returns you to the welcome screen where you can create an account or sign in.
