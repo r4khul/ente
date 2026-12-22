@@ -1,1 +1,0 @@
-- Replaced the padlock in the Shield app icon with the Ente “e”.

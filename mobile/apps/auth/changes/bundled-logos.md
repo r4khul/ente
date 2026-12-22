@@ -1,1 +1,0 @@
-- Restored the RealVNC and NI Direct logos and improved how six other icons fit inside circles.

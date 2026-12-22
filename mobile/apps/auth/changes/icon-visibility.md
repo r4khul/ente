@@ -1,1 +1,0 @@
-- Made issuer and website icons larger and easier to see, especially in dark mode.

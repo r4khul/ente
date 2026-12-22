@@ -1,1 +1,0 @@
-- Added AutoFill for verification codes in Safari and compatible apps on macOS 15 and later.
