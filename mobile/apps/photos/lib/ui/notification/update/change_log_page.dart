@@ -18,17 +18,24 @@ import "package:photos/ui/notification/update/kit/change_log_art.dart";
 import "package:photos/ui/notification/update/kit/change_log_kit.dart";
 import "package:photos/ui/notification/update/release/change_log_release.dart";
 
+bool _isOpening = false;
+
 Future<void> showChangeLogPage(BuildContext context) async {
   final release = changeLogReleaseFor(Localizations.localeOf(context))
       .forAudience(
         isAndroid: Theme.of(context).platform == TargetPlatform.android,
       );
-  if (release == null) return;
-  await ChangeLogArt.warmUp();
-  if (!context.mounted) return;
-  await Navigator.of(
-    context,
-  ).push(ChangeLogPage.route(release: release, appTheme: lightThemeData));
+  if (release == null || _isOpening) return;
+  _isOpening = true;
+  try {
+    await ChangeLogArt.warmUp();
+    if (!context.mounted) return;
+    await Navigator.of(
+      context,
+    ).push(ChangeLogPage.route(release: release, appTheme: lightThemeData));
+  } finally {
+    _isOpening = false;
+  }
 }
 
 class ChangeLogPage extends StatefulWidget {

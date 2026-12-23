@@ -51,10 +51,19 @@ void main() {
       pacer.addTrial(fits);
     }
     expect(pacer.hasBaseline, isFalse);
-    for (var i = 0; i < 64; i++) {
+    for (var i = 0; i < 64 && !pacer.wantsTrial; i++) {
       pacer.rest();
     }
     expect(pacer.wantsTrial, isTrue);
+  });
+
+  test("keeps a pace it had to lower when timing stops", () {
+    final pacer = tuned();
+    for (var i = 0; i < 3; i++) {
+      pacer.addTrial(slow);
+    }
+    pacer.stopTuning();
+    expect(pacer.pace, ChangeLogPacer.slowestPace);
   });
 
   test("uses a fixed pace when timing is too slow to trust", () {
@@ -68,11 +77,10 @@ void main() {
 
   test("stops drawing when a timing never returns", () {
     final pacer = tuned()..isTiming = true;
-    for (var i = 0; i < ChangeLogPacer.patienceFrames; i++) {
-      expect(pacer.holdsFrame(), isTrue);
-    }
+    expect(pacer.holdsFrame(Duration.zero), isTrue);
+    expect(pacer.holdsFrame(ChangeLogPacer.patience), isTrue);
     expect(pacer.isStalled, isFalse);
-    pacer.holdsFrame();
+    pacer.holdsFrame(ChangeLogPacer.patience + const Duration(milliseconds: 1));
     expect(pacer.isStalled, isTrue);
   });
 }

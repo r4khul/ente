@@ -198,10 +198,10 @@ class ChangeLogPacer {
   static const fullPace = 131072.0;
   static const budgetMicros = 4000.0;
   static const steadiestBaselineMicros = 8000.0;
-  static const patienceFrames = 60;
+  static const patience = Duration(seconds: 1);
   static const _baselineSamples = 3;
   static const _missesAllowed = 3;
-  static const _longestRest = 512;
+  static const _longestRest = 64;
 
   final _baselines = <double>[];
   double pace = startPace;
@@ -211,19 +211,20 @@ class ChangeLogPacer {
   double _limit = fullPace;
   int _misses = 0;
   int _rest = 0;
-  int _restStrips = 64;
-  int _framesWaited = 0;
+  int _restStrips = 4;
+  bool _hasTrials = false;
+  Duration? _waitingSince;
 
   bool get wantsTrial => canTune && _rest <= 0;
 
   bool get hasBaseline => _baselines.length >= _baselineSamples;
 
-  bool holdsFrame() {
+  bool holdsFrame(Duration now) {
     if (!isTiming) {
-      _framesWaited = 0;
+      _waitingSince = null;
       return false;
     }
-    if (++_framesWaited > patienceFrames) isStalled = true;
+    if (now - (_waitingSince ??= now) > patience) isStalled = true;
     return true;
   }
 
@@ -238,10 +239,11 @@ class ChangeLogPacer {
 
   void stopTuning() {
     canTune = false;
-    pace = math.max(pace, untimedPace);
+    if (!_hasTrials) pace = untimedPace;
   }
 
   void addTrial(double micros) {
+    _hasTrials = true;
     if (micros - _baselines[1] <= budgetMicros) {
       _misses = 0;
       if (pace < _limit) {
@@ -278,6 +280,7 @@ class ChangeLogArt extends ChangeNotifier {
   static ui.FragmentProgram? _program;
   static Future<void>? _ready;
   static bool _isVerified = true;
+  static bool _isVerifying = false;
   static double _detail = 1;
 
   @visibleForTesting
@@ -287,10 +290,15 @@ class ChangeLogArt extends ChangeNotifier {
   final _requested = <ChangeLogPhoto>[];
   final _upcoming = <ChangeLogPhoto>[];
   final _strips = <ui.Image>[];
+  late final AppLifecycleListener _lifecycle;
   ChangeLogPhoto? _current;
   int _rows = 0;
   bool _isScheduled = false;
   bool _isDisposed = false;
+
+  ChangeLogArt() {
+    _lifecycle = AppLifecycleListener(onResume: _schedule);
+  }
 
   static Future<void> loadProgram() async {
     _program ??= await ui.FragmentProgram.fromAsset(
@@ -307,6 +315,7 @@ class ChangeLogArt extends ChangeNotifier {
   }
 
   static Future<void> _verify() async {
+    _isVerifying = true;
     try {
       await loadProgram();
       final picture = _draw(
@@ -316,8 +325,12 @@ class ChangeLogArt extends ChangeNotifier {
         seed: _probeSeed,
         light: _Light.noon,
       );
-      final image = await picture.toImage(1, 1);
-      picture.dispose();
+      final ui.Image image;
+      try {
+        image = await picture.toImage(1, 1);
+      } finally {
+        picture.dispose();
+      }
       final ByteData? pixels;
       try {
         pixels = await image.toByteData();
@@ -337,6 +350,8 @@ class ChangeLogArt extends ChangeNotifier {
       _logger.warning("Failed to warm up the changelog art", e, s);
       _isVerified = false;
       _ready = null;
+    } finally {
+      _isVerifying = false;
     }
   }
 
@@ -380,25 +395,32 @@ class ChangeLogArt extends ChangeNotifier {
     _schedule();
   }
 
-  void _schedule({bool forcesFrame = true}) {
+  bool get _isVisible {
+    final state = SchedulerBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  void _schedule() {
     final isIdle = _current == null && _requested.isEmpty && _upcoming.isEmpty;
-    final canDraw = _program != null && _isVerified && !_pacer.isStalled;
-    if (_isScheduled || !canDraw || isIdle) return;
+    final canDraw =
+        _program != null && _isVerified && !_isVerifying && !_pacer.isStalled;
+    if (_isScheduled || _isDisposed || !canDraw || !_isVisible || isIdle) {
+      return;
+    }
     _isScheduled = true;
-    final scheduler = SchedulerBinding.instance
-      ..addPostFrameCallback((_) {
+    SchedulerBinding.instance
+      ..addPostFrameCallback((timeStamp) {
         _isScheduled = false;
         if (_isDisposed) return;
-        final state = SchedulerBinding.instance.lifecycleState;
-        final isVisible = state == null || state == AppLifecycleState.resumed;
-        if (isVisible) _paintNextStrip(_program!);
-        _schedule(forcesFrame: isVisible);
-      });
-    if (forcesFrame) scheduler.scheduleFrame();
+        if (_isVisible && !_pacer.holdsFrame(timeStamp)) {
+          _paintNextStrip(_program!);
+        }
+        _schedule();
+      })
+      ..scheduleFrame();
   }
 
   void _paintNextStrip(ui.FragmentProgram program) {
-    if (_pacer.holdsFrame()) return;
     final photo = _current ??= (_requested.isEmpty ? _upcoming : _requested)
         .removeAt(0);
     final size = _sizeOf(photo);
@@ -555,6 +577,7 @@ class ChangeLogArt extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _lifecycle.dispose();
     _clearStrips();
     for (final image in _images.values) {
       image.dispose();

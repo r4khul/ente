@@ -211,6 +211,24 @@ void main() {
     }
   });
 
+  testWidgets("a photo larger than one strip is painted over several frames", (
+    tester,
+  ) async {
+    ChangeLogArt.debugScale = 0.3;
+    addTearDown(() => ChangeLogArt.debugScale = 0.05);
+    final art = ChangeLogArt();
+    addTearDown(art.dispose);
+    await art.load();
+    art.prepare([ChangeLogPhoto.greenLake]);
+    await tester.pump();
+    expect(art.image(ChangeLogPhoto.greenLake), isNull);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final image = art.image(ChangeLogPhoto.greenLake)!;
+    expect((image.width, image.height), (108, 108));
+  });
+
   testWidgets(
     "closing an overlapping story preserves the visible demo images",
     (tester) async {
