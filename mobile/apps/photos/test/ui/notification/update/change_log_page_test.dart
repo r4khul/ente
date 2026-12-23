@@ -11,6 +11,7 @@ import "package:photos/ente_theme_data.dart";
 import "package:photos/locale.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/ui/notification/update/change_log_page.dart";
+import "package:photos/ui/notification/update/kit/change_log_art.dart";
 import "package:photos/ui/notification/update/kit/change_log_kit.dart";
 import "package:photos/ui/notification/update/release/change_log_release.dart";
 import "package:shared_preferences/shared_preferences.dart";
@@ -19,6 +20,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
+    ChangeLogArt.debugScale = 0.05;
+    await ChangeLogArt.loadProgram();
     SharedPreferences.setMockInitialValues({});
     final dio = Dio();
     ServiceLocator.instance.init(
@@ -219,7 +222,7 @@ void main() {
             title: "Map",
             description: "Places",
             tone: ChangeLogTone.blue,
-            visual: ChangeLogSample(0),
+            visual: ChangeLogSample(ChangeLogPhoto.openSea),
           ),
         ],
       );

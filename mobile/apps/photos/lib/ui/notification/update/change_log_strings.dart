@@ -8,13 +8,16 @@ class ChangeLogStrings {
     required this.signUp,
     required this.more,
     required this.summary,
-    required this.map,
-    required this.pictureInPicture,
-    required this.approval,
-    required this.sharedUploads,
-    required this.freeUpSpace,
-    required this.backupStatus,
-    required this.subscriptionHelp,
+    required this.photobook,
+    required this.albumName,
+    required this.memories,
+    required this.memoryVideos,
+    required this.backup,
+    required this.placeMap,
+    required this.details,
+    required this.captureDates,
+    required this.postQuantum,
+    required this.battery,
   });
 
   final String tapToContinue;
@@ -23,13 +26,16 @@ class ChangeLogStrings {
   final String signUp;
   final String more;
   final String summary;
-  final (String, String) map;
-  final (String, String) pictureInPicture;
-  final (String, String) approval;
-  final (String, String) sharedUploads;
-  final (String, String) freeUpSpace;
-  final (String, String) backupStatus;
-  final (String, String) subscriptionHelp;
+  final (String, String) photobook;
+  final String albumName;
+  final (String, String) memories;
+  final (String, String) memoryVideos;
+  final (String, String) backup;
+  final (String, String) placeMap;
+  final (String, String) details;
+  final (String, String) captureDates;
+  final (String, String) postQuantum;
+  final (String, String) battery;
 
   static ChangeLogStrings of(Locale locale) {
     final country = locale.countryCode;
@@ -50,26 +56,38 @@ const _translations = {
     takeALook: "Take a look",
     more: "Also in this update",
     summary:
-        "Explore your map by place, watch videos in picture in picture, and more.",
-    map: (
-      "Explore your map",
-      "Jump to any country or city and see the photos you took there.",
+        "Make photobooks, watch full-screen memories, share them as videos, and more.",
+    photobook: (
+      "Make a photobook",
+      "Turn an album into a printed book you can hold.",
     ),
-    pictureInPicture: (
-      "Picture in picture",
-      "Keep a video playing while you use other apps.",
+    albumName: "Our year",
+    memories: (
+      "Full-screen memories",
+      "Photos fill the screen and gently move.",
     ),
-    approval: (
-      "Review guest uploads",
-      "Approve or reject public link uploads before others see them.",
+    memoryVideos: (
+      "Memories as videos",
+      "Turn a memory into a video to share.",
     ),
-    sharedUploads: (
-      "Shared album uploads",
-      "See progress as your photos are added.",
+    backup: ("See backup progress", "Your home screen shows what's backed up."),
+    placeMap: (
+      "See a place on the map",
+      "Open a place and tap the map button.",
     ),
-    freeUpSpace: ("Free up space", "Clearing backed-up photos is faster."),
-    backupStatus: ("Backup status", "A clearer view of each upload."),
-    subscriptionHelp: ("Subscription help", "Answers about plans and billing."),
+    details: (
+      "Swipe through photo details",
+      "No need to close one to see the next.",
+    ),
+    captureDates: (
+      "Right dates when you travel",
+      "Photos stay on the day you took them.",
+    ),
+    postQuantum: (
+      "Post-quantum encryption",
+      "Gets sharing, sign-in and casting ready for quantum computers.",
+    ),
+    battery: ("Easier on your battery", "Ente uses less power when left open."),
   ),
   "ca": ChangeLogStrings(
     giftStorage: "Regala emmagatzematge gratuït",
@@ -78,34 +96,40 @@ const _translations = {
     takeALook: "Fes-hi un cop d'ull",
     more: "També en aquesta actualització",
     summary:
-        "Explora el teu mapa per llocs, mira vídeos en imatge sobre imatge i molt més.",
-    map: (
-      "Explora el teu mapa",
-      "Salta a qualsevol país o ciutat i mira les fotos que hi vas fer.",
+        "Fes llibres de fotos, mira records a pantalla completa, comparteix-los com a vídeos i molt més.",
+    photobook: (
+      "Fes un llibre de fotos",
+      "Converteix un àlbum en un llibre imprès que pots tenir a les mans.",
     ),
-    pictureInPicture: (
-      "Imatge sobre imatge",
-      "Continua veient un vídeo mentre fas servir altres aplicacions.",
+    albumName: "El nostre any",
+    memories: (
+      "Records a pantalla completa",
+      "Les fotos omplen la pantalla i es mouen suaument mentre les mires.",
     ),
-    approval: (
-      "Revisa les pujades dels convidats",
-      "Aprova o rebutja les pujades fetes amb l'enllaç públic abans que les vegin els altres.",
+    memoryVideos: (
+      "Comparteix records com a vídeos",
+      "Converteix un record en un vídeo que pots enviar a qualsevol persona.",
     ),
-    sharedUploads: (
-      "Pujades a àlbums compartits",
-      "Segueix el progrés mentre s'afegeixen les fotos.",
+    backup: (
+      "Mira el progrés de la còpia",
+      "La pantalla d'inici mostra quantes fotos ja tenen còpia.",
     ),
-    freeUpSpace: (
-      "Allibera espai",
-      "Esborrar les fotos amb còpia de seguretat és més ràpid.",
+    placeMap: ("Mira un lloc al mapa", "Obre un lloc i toca el botó del mapa."),
+    details: (
+      "Llisca entre detalls de fotos",
+      "Mira els detalls de la foto següent amb un sol gest.",
     ),
-    backupStatus: (
-      "Estat de la còpia de seguretat",
-      "Una vista més clara de cada pujada.",
+    captureDates: (
+      "Dates correctes quan viatges",
+      "Les fotos es queden al dia que les vas fer.",
     ),
-    subscriptionHelp: (
-      "Ajuda amb la subscripció",
-      "Respostes sobre plans i facturació.",
+    postQuantum: (
+      "Xifratge postquàntic",
+      "Prepara la compartició, l'inici de sessió i la transmissió per als ordinadors quàntics.",
+    ),
+    battery: (
+      "Gasta menys bateria",
+      "Ente consumeix menys quan no toques la pantalla.",
     ),
   ),
   "cs": ChangeLogStrings(
@@ -115,34 +139,43 @@ const _translations = {
     takeALook: "Podívejte se",
     more: "Také v této aktualizaci",
     summary:
-        "Prozkoumejte mapu podle míst, sledujte videa v režimu obraz v obraze a mnoho dalšího.",
-    map: (
-      "Prozkoumejte svou mapu",
-      "Přejděte na libovolnou zemi či město a prohlédněte si tamní fotky.",
+        "Vytvářejte fotoknihy, sledujte vzpomínky na celou obrazovku, sdílejte je jako videa a mnoho dalšího.",
+    photobook: (
+      "Vytvořte si fotoknihu",
+      "Proměňte album v tištěnou knihu, kterou si vezmete do ruky.",
     ),
-    pictureInPicture: (
-      "Obraz v obraze",
-      "Nechte video hrát, zatímco používáte jiné aplikace.",
+    albumName: "Náš rok",
+    memories: (
+      "Vzpomínky na celou obrazovku",
+      "Fotky vyplní obrazovku a při sledování se jemně pohybují.",
     ),
-    approval: (
-      "Kontrolujte soubory od hostů",
-      "Schvalte nebo odmítněte soubory nahrané přes veřejný odkaz, než je uvidí ostatní.",
+    memoryVideos: (
+      "Sdílejte vzpomínky jako videa",
+      "Proměňte vzpomínku ve video, které můžete komukoli poslat.",
     ),
-    sharedUploads: (
-      "Nahrávání do sdílených alb",
-      "Sledujte průběh přidávání fotek.",
+    backup: (
+      "Průběh zálohování",
+      "Na domovské obrazovce vidíte, kolik fotek je zálohováno.",
     ),
-    freeUpSpace: (
-      "Uvolnit místo",
-      "Odstranění zálohovaných fotek je rychlejší.",
+    placeMap: (
+      "Zobrazte si místo na mapě",
+      "Otevřete místo a klepněte na tlačítko mapy.",
     ),
-    backupStatus: (
-      "Stav zálohování",
-      "Přehlednější zobrazení každého nahrávání.",
+    details: (
+      "Přejíždějte mezi detaily fotek",
+      "Detaily další fotky zobrazíte jedním přejetím.",
     ),
-    subscriptionHelp: (
-      "Nápověda k předplatnému",
-      "Odpovědi k tarifům a platbám.",
+    captureDates: (
+      "Správná data i na cestách",
+      "Fotky zůstanou u dne, kdy jste je vyfotili.",
+    ),
+    postQuantum: (
+      "Postkvantové šifrování",
+      "Připravuje sdílení, přihlašování a přenášení na kvantové počítače.",
+    ),
+    battery: (
+      "Šetří baterii",
+      "Ente spotřebuje méně energie, když se nedotýkáte obrazovky.",
     ),
   ),
   "de": ChangeLogStrings(
@@ -152,31 +185,43 @@ const _translations = {
     takeALook: "Ansehen",
     more: "Außerdem in diesem Update",
     summary:
-        "Entdecke deine Karte nach Orten, schau Videos im Bild-im-Bild-Modus und mehr.",
-    map: (
-      "Entdecke deine Karte",
-      "Springe direkt zu einem Land oder einer Stadt und sieh dir deine Fotos von dort an.",
+        "Erstelle Fotobücher, sieh dir Erinnerungen im Vollbild an, teile sie als Videos und mehr.",
+    photobook: (
+      "Erstelle ein Fotobuch",
+      "Mach aus einem Album ein gedrucktes Buch zum Anfassen.",
     ),
-    pictureInPicture: (
-      "Bild im Bild",
-      "Lass ein Video weiterlaufen, während du andere Apps nutzt.",
+    albumName: "Unser Jahr",
+    memories: (
+      "Erinnerungen im Vollbild",
+      "Fotos füllen den Bildschirm und bewegen sich sanft beim Ansehen.",
     ),
-    approval: (
-      "Gast-Uploads überprüfen",
-      "Gib Uploads über den öffentlichen Link frei oder lehne sie ab, bevor andere sie sehen.",
+    memoryVideos: (
+      "Teile Erinnerungen als Videos",
+      "Mach aus einer Erinnerung ein Video, das du allen schicken kannst.",
     ),
-    sharedUploads: (
-      "Uploads in geteilten Alben",
-      "Sieh den Fortschritt beim Hinzufügen deiner Fotos.",
+    backup: (
+      "Fortschritt der Sicherung",
+      "Der Startbildschirm zeigt, wie viele Fotos gesichert sind.",
     ),
-    freeUpSpace: (
-      "Speicherplatz freigeben",
-      "Gesicherte Fotos werden schneller entfernt.",
+    placeMap: (
+      "Orte auf der Karte ansehen",
+      "Öffne einen Ort und tippe auf das Kartensymbol.",
     ),
-    backupStatus: ("Sicherungsstatus", "Ein klarerer Blick auf jeden Upload."),
-    subscriptionHelp: (
-      "Hilfe zum Abonnement",
-      "Antworten zu Tarifen und Abrechnung.",
+    details: (
+      "Durch Fotodetails wischen",
+      "Sieh dir die Details des nächsten Fotos mit einem Wisch an.",
+    ),
+    captureDates: (
+      "Richtiges Datum auf Reisen",
+      "Fotos bleiben an dem Tag, an dem du sie gemacht hast.",
+    ),
+    postQuantum: (
+      "Post-Quanten-Verschlüsselung",
+      "Macht Teilen, Anmelden und Übertragen bereit für Quantencomputer.",
+    ),
+    battery: (
+      "Schont deinen Akku",
+      "Ente braucht weniger Strom, wenn du nichts antippst.",
     ),
   ),
   "es": ChangeLogStrings(
@@ -186,34 +231,43 @@ const _translations = {
     takeALook: "Echa un vistazo",
     more: "También en esta actualización",
     summary:
-        "Explora tu mapa por lugares, mira vídeos en imagen en imagen y mucho más.",
-    map: (
-      "Explora tu mapa",
-      "Salta a cualquier país o ciudad y mira las fotos que hiciste allí.",
+        "Crea fotolibros, mira recuerdos a pantalla completa, compártelos como vídeos y mucho más.",
+    photobook: (
+      "Crea un fotolibro",
+      "Convierte un álbum en un libro impreso que puedes tener en tus manos.",
     ),
-    pictureInPicture: (
-      "Imagen en imagen",
-      "Sigue viendo un vídeo mientras usas otras apps.",
+    albumName: "Nuestro año",
+    memories: (
+      "Recuerdos a pantalla completa",
+      "Las fotos llenan la pantalla y se mueven suavemente mientras las miras.",
     ),
-    approval: (
-      "Revisa las subidas de invitados",
-      "Aprueba o rechaza las subidas hechas con el enlace público antes de que otros las vean.",
+    memoryVideos: (
+      "Comparte recuerdos como vídeos",
+      "Convierte un recuerdo en un vídeo que puedes enviar a cualquiera.",
     ),
-    sharedUploads: (
-      "Subidas a álbumes compartidos",
-      "Sigue el progreso mientras se añaden tus fotos.",
+    backup: (
+      "Progreso de tu copia",
+      "La pantalla de inicio muestra cuántas fotos tienen copia.",
     ),
-    freeUpSpace: (
-      "Liberar espacio",
-      "Borrar las fotos con copia de seguridad es más rápido.",
+    placeMap: (
+      "Mira un lugar en el mapa",
+      "Abre un lugar y toca el botón del mapa.",
     ),
-    backupStatus: (
-      "Estado de la copia de seguridad",
-      "Una vista más clara de cada subida.",
+    details: (
+      "Desliza entre detalles de fotos",
+      "Mira los detalles de la siguiente foto con un solo gesto.",
     ),
-    subscriptionHelp: (
-      "Ayuda con la suscripción",
-      "Respuestas sobre planes y facturación.",
+    captureDates: (
+      "Fechas correctas al viajar",
+      "Las fotos se quedan en el día en que las tomaste.",
+    ),
+    postQuantum: (
+      "Cifrado poscuántico",
+      "Prepara el uso compartido, el inicio de sesión y la transmisión para la computación cuántica.",
+    ),
+    battery: (
+      "Gasta menos batería",
+      "Ente consume menos cuando no tocas la pantalla.",
     ),
   ),
   "fr": ChangeLogStrings(
@@ -223,34 +277,43 @@ const _translations = {
     takeALook: "Jetez un œil",
     more: "Aussi dans cette mise à jour",
     summary:
-        "Explorez votre carte par lieu, regardez vos vidéos en image dans l’image, et plus encore.",
-    map: (
-      "Explorez votre carte",
-      "Accédez au pays ou à la ville de votre choix et voyez les photos que vous y avez prises.",
+        "Créez des livres photo, regardez vos souvenirs en plein écran, partagez-les en vidéo, et plus encore.",
+    photobook: (
+      "Créez un livre photo",
+      "Transformez un album en livre imprimé à tenir entre vos mains.",
     ),
-    pictureInPicture: (
-      "Image dans l’image",
-      "Gardez une vidéo à l’écran pendant que vous utilisez d’autres applis.",
+    albumName: "Notre année",
+    memories: (
+      "Souvenirs en plein écran",
+      "Les photos remplissent l’écran et bougent en douceur sous vos yeux.",
     ),
-    approval: (
-      "Vérifiez les ajouts des invités",
-      "Approuvez ou refusez les ajouts faits via le lien public avant que les autres les voient.",
+    memoryVideos: (
+      "Partagez vos souvenirs en vidéo",
+      "Transformez un souvenir en vidéo à envoyer à qui vous voulez.",
     ),
-    sharedUploads: (
-      "Ajouts aux albums partagés",
-      "Suivez la progression de l’ajout de vos photos.",
+    backup: (
+      "Suivez votre sauvegarde",
+      "L’écran d’accueil indique combien de photos sont sauvegardées.",
     ),
-    freeUpSpace: (
-      "Libérer de l’espace",
-      "Supprimer les photos sauvegardées est plus rapide.",
+    placeMap: (
+      "Voyez un lieu sur la carte",
+      "Ouvrez un lieu et touchez le bouton de la carte.",
     ),
-    backupStatus: (
-      "État de la sauvegarde",
-      "Une vue plus claire de chaque envoi.",
+    details: (
+      "Balayez les détails des photos",
+      "Voyez les détails de la photo suivante d’un seul geste.",
     ),
-    subscriptionHelp: (
-      "Aide sur l’abonnement",
-      "Des réponses sur les forfaits et la facturation.",
+    captureDates: (
+      "Les bonnes dates en voyage",
+      "Les photos restent au jour où vous les avez prises.",
+    ),
+    postQuantum: (
+      "Chiffrement post-quantique",
+      "Prépare le partage, la connexion et la diffusion à l’arrivée des ordinateurs quantiques.",
+    ),
+    battery: (
+      "Ménage votre batterie",
+      "Ente consomme moins quand vous ne touchez pas l’écran.",
     ),
   ),
   "id": ChangeLogStrings(
@@ -260,34 +323,40 @@ const _translations = {
     takeALook: "Coba lihat",
     more: "Juga di pembaruan ini",
     summary:
-        "Jelajahi peta berdasarkan tempat, tonton video dalam mode gambar dalam gambar, dan lainnya.",
-    map: (
-      "Jelajahi peta kamu",
-      "Lompat ke negara atau kota mana pun dan lihat foto yang kamu ambil di sana.",
+        "Buat buku foto, tonton kenangan layar penuh, bagikan sebagai video, dan lainnya.",
+    photobook: (
+      "Buat buku foto",
+      "Ubah album menjadi buku cetak yang bisa kamu pegang.",
     ),
-    pictureInPicture: (
-      "Gambar dalam gambar",
-      "Biarkan video tetap diputar saat kamu memakai aplikasi lain.",
+    albumName: "Tahun kita",
+    memories: (
+      "Kenangan layar penuh",
+      "Foto memenuhi layar dan bergerak lembut saat kamu menonton.",
     ),
-    approval: (
-      "Tinjau unggahan tamu",
-      "Setujui atau tolak unggahan dari tautan publik sebelum dilihat orang lain.",
+    memoryVideos: (
+      "Bagikan kenangan sebagai video",
+      "Ubah kenangan menjadi video yang bisa kamu kirim ke siapa saja.",
     ),
-    sharedUploads: (
-      "Unggahan album bersama",
-      "Lihat progres saat fotomu ditambahkan.",
+    backup: (
+      "Lihat progres pencadangan",
+      "Layar beranda menunjukkan berapa foto yang sudah dicadangkan.",
     ),
-    freeUpSpace: (
-      "Bersihkan ruang",
-      "Menghapus foto yang sudah dicadangkan kini lebih cepat.",
+    placeMap: ("Lihat tempat di peta", "Buka tempat, lalu ketuk tombol peta."),
+    details: (
+      "Geser antar rincian foto",
+      "Lihat rincian foto berikutnya dengan sekali geser.",
     ),
-    backupStatus: (
-      "Status pencadangan",
-      "Tampilan tiap unggahan yang lebih jelas.",
+    captureDates: (
+      "Tanggal tepat saat bepergian",
+      "Foto tetap di hari saat kamu mengambilnya.",
     ),
-    subscriptionHelp: (
-      "Bantuan langganan",
-      "Jawaban seputar paket dan tagihan.",
+    postQuantum: (
+      "Enkripsi pascakuantum",
+      "Menyiapkan fitur berbagi, masuk, dan transmisi untuk era komputer kuantum.",
+    ),
+    battery: (
+      "Lebih hemat baterai",
+      "Ente memakai lebih sedikit daya saat layar tidak disentuh.",
     ),
   ),
   "it": ChangeLogStrings(
@@ -297,31 +366,43 @@ const _translations = {
     takeALook: "Dai un’occhiata",
     more: "Anche in questo aggiornamento",
     summary:
-        "Esplora la tua mappa per luogo, guarda i video in Picture in picture e altro ancora.",
-    map: (
-      "Esplora la tua mappa",
-      "Passa a qualsiasi paese o città e guarda le foto che hai scattato lì.",
+        "Crea fotolibri, guarda i ricordi a schermo intero, condividili come video e altro ancora.",
+    photobook: (
+      "Crea un fotolibro",
+      "Trasforma un album in un libro stampato da tenere tra le mani.",
     ),
-    pictureInPicture: (
-      "Picture in picture",
-      "Continua a guardare un video mentre usi altre app.",
+    albumName: "Il nostro anno",
+    memories: (
+      "Ricordi a schermo intero",
+      "Le foto riempiono lo schermo e si muovono dolcemente mentre le guardi.",
     ),
-    approval: (
-      "Controlla i caricamenti degli ospiti",
-      "Approva o rifiuta i caricamenti dal link pubblico prima che gli altri li vedano.",
+    memoryVideos: (
+      "Condividi i ricordi come video",
+      "Trasforma un ricordo in un video da inviare a chi vuoi.",
     ),
-    sharedUploads: (
-      "Caricamenti negli album condivisi",
-      "Segui l’avanzamento mentre le foto vengono aggiunte.",
+    backup: (
+      "Segui il tuo backup",
+      "La schermata principale mostra quante foto hanno un backup.",
     ),
-    freeUpSpace: (
-      "Libera spazio",
-      "Rimuovere le foto già salvate è più veloce.",
+    placeMap: (
+      "Guarda un luogo sulla mappa",
+      "Apri un luogo e tocca il pulsante della mappa.",
     ),
-    backupStatus: ("Stato backup", "Una vista più chiara di ogni caricamento."),
-    subscriptionHelp: (
-      "Aiuto sull’abbonamento",
-      "Risposte su piani e fatturazione.",
+    details: (
+      "Scorri i dettagli delle foto",
+      "Guarda i dettagli della foto successiva con un gesto.",
+    ),
+    captureDates: (
+      "Date giuste in viaggio",
+      "Le foto restano nel giorno in cui le hai scattate.",
+    ),
+    postQuantum: (
+      "Crittografia post-quantistica",
+      "Prepara condivisione, accesso e trasmissione ai computer quantistici.",
+    ),
+    battery: (
+      "Consuma meno batteria",
+      "Ente usa meno energia quando non tocchi lo schermo.",
     ),
   ),
   "ja": ChangeLogStrings(
@@ -330,14 +411,17 @@ const _translations = {
     tapToContinue: "タップして続行",
     takeALook: "見てみる",
     more: "今回のアップデートではほかにも",
-    summary: "地図を場所ごとに探索したり、ピクチャ・イン・ピクチャで動画を見たりできるようになりました。",
-    map: ("あなたの地図を探索", "国や都市を選んで、そこで撮った写真を見られます。"),
-    pictureInPicture: ("ピクチャ・イン・ピクチャ", "ほかのアプリを使いながら動画を再生できます。"),
-    approval: ("ゲストのアップロードを確認", "公開リンクからのアップロードを、ほかの人に表示される前に承認または拒否できます。"),
-    sharedUploads: ("共有アルバムへのアップロード", "写真の追加状況を確認できます。"),
-    freeUpSpace: ("スペースを解放する", "バックアップ済みの写真をより速く削除できます。"),
-    backupStatus: ("バックアップの状態", "各アップロードがより分かりやすくなりました。"),
-    subscriptionHelp: ("サブスクリプションのヘルプ", "プランと請求についての回答です。"),
+    summary: "フォトブックを作ったり、思い出を全画面で見たり、動画にして共有したりできるようになりました。",
+    photobook: ("フォトブックを作成", "アルバムを、手に取れる一冊の本にできます。"),
+    albumName: "私たちの一年",
+    memories: ("全画面の思い出", "写真が画面いっぱいに広がり、ゆっくりと動きます。"),
+    memoryVideos: ("思い出を動画で共有", "思い出を動画にして、誰にでも送れます。"),
+    backup: ("バックアップの進み具合", "バックアップ済みの写真の枚数をホーム画面で確認できます。"),
+    placeMap: ("場所を地図で見る", "場所を開いて、地図ボタンをタップします。"),
+    details: ("写真の詳細をスワイプ", "スワイプするだけで次の写真の詳細を見られます。"),
+    captureDates: ("旅行先でも正しい日付", "写真は撮影した日のまま表示されます。"),
+    postQuantum: ("耐量子暗号", "共有、ログイン、キャストを量子コンピューターの時代に備えます。"),
+    battery: ("バッテリーにやさしく", "画面に触れていない間、Ente の電力消費を抑えます。"),
   ),
   "ko": ChangeLogStrings(
     giftStorage: "무료 저장 공간 선물하기",
@@ -345,14 +429,17 @@ const _translations = {
     tapToContinue: "계속하려면 누르세요",
     takeALook: "살펴보기",
     more: "이번 업데이트의 다른 소식",
-    summary: "장소별로 지도를 둘러보고, 화면 속 화면으로 동영상을 보는 등 새로운 기능을 만나 보세요.",
-    map: ("내 지도 둘러보기", "원하는 나라나 도시로 이동해 그곳에서 찍은 사진을 확인하세요."),
-    pictureInPicture: ("화면 속 화면", "다른 앱을 쓰는 동안에도 동영상을 계속 재생할 수 있어요."),
-    approval: ("게스트 업로드 검토", "공개 링크로 올라온 항목을 다른 사람이 보기 전에 승인하거나 거절하세요."),
-    sharedUploads: ("공유 앨범 업로드", "사진이 추가되는 진행 상황을 볼 수 있어요."),
-    freeUpSpace: ("공간 확보", "백업된 사진을 더 빨리 지울 수 있어요."),
-    backupStatus: ("백업 상태", "각 업로드 상태를 한눈에 보기 쉬워졌어요."),
-    subscriptionHelp: ("구독 도움말", "요금제와 결제에 대한 안내예요."),
+    summary: "포토북을 만들고, 추억을 전체 화면으로 보고, 동영상으로 공유하는 등 새로운 기능을 만나 보세요.",
+    photobook: ("포토북 만들기", "앨범을 손에 쥘 수 있는 인쇄된 책으로 만들어 보세요."),
+    albumName: "우리의 한 해",
+    memories: ("전체 화면 추억", "사진이 화면을 가득 채우고 부드럽게 움직여요."),
+    memoryVideos: ("추억을 동영상으로 공유", "추억을 누구에게나 보낼 수 있는 동영상으로 만들어 보세요."),
+    backup: ("백업 진행 상황 보기", "사진이 몇 장 백업됐는지 홈 화면에서 확인하세요."),
+    placeMap: ("장소를 지도에서 보기", "장소를 열고 지도 버튼을 탭하세요."),
+    details: ("사진 세부 정보 넘겨 보기", "한 번 밀면 다음 사진의 세부 정보가 보여요."),
+    captureDates: ("여행 중에도 정확한 날짜", "사진은 찍은 날짜에 그대로 있어요."),
+    postQuantum: ("양자 내성 암호화", "양자 컴퓨터 시대에 맞춰 공유, 로그인, 캐스트를 준비해요."),
+    battery: ("배터리를 더 적게 사용", "화면을 만지지 않을 때 Ente가 전력을 덜 써요."),
   ),
   "nl": ChangeLogStrings(
     giftStorage: "Geef gratis opslag cadeau",
@@ -361,31 +448,43 @@ const _translations = {
     takeALook: "Neem een kijkje",
     more: "Ook in deze update",
     summary:
-        "Verken je kaart per plek, kijk video's in beeld-in-beeld en meer.",
-    map: (
-      "Verken je kaart",
-      "Spring naar een land of stad naar keuze en bekijk de foto's die je daar hebt gemaakt.",
+        "Maak fotoboeken, bekijk herinneringen op volledig scherm, deel ze als video's en meer.",
+    photobook: (
+      "Maak een fotoboek",
+      "Maak van een album een gedrukt boek dat je kunt vasthouden.",
     ),
-    pictureInPicture: (
-      "Beeld-in-beeld",
-      "Laat een video doorspelen terwijl je andere apps gebruikt.",
+    albumName: "Ons jaar",
+    memories: (
+      "Herinneringen op volledig scherm",
+      "Foto's vullen het scherm en bewegen zachtjes terwijl je kijkt.",
     ),
-    approval: (
-      "Controleer uploads van gasten",
-      "Keur uploads via de openbare link goed of af voordat anderen ze zien.",
+    memoryVideos: (
+      "Deel herinneringen als video's",
+      "Maak van een herinnering een video die je naar iedereen kunt sturen.",
     ),
-    sharedUploads: (
-      "Uploads naar gedeelde albums",
-      "Zie de voortgang terwijl je foto's worden toegevoegd.",
+    backup: (
+      "Voortgang van je back-up",
+      "Op het startscherm zie je van hoeveel foto's een back-up is.",
     ),
-    freeUpSpace: (
-      "Ruimte vrijmaken",
-      "Geback-upte foto's verwijderen gaat sneller.",
+    placeMap: (
+      "Bekijk een plek op de kaart",
+      "Open een plek en tik op de kaartknop.",
     ),
-    backupStatus: ("Back-up status", "Een duidelijker beeld van elke upload."),
-    subscriptionHelp: (
-      "Hulp bij je abonnement",
-      "Antwoorden over abonnementen en betaling.",
+    details: (
+      "Veeg door fotodetails",
+      "Bekijk de details van de volgende foto met één veeg.",
+    ),
+    captureDates: (
+      "Juiste datums op reis",
+      "Foto's blijven op de dag dat je ze maakte.",
+    ),
+    postQuantum: (
+      "Post-quantumencryptie",
+      "Maakt delen, inloggen en casten klaar voor quantumcomputers.",
+    ),
+    battery: (
+      "Zuiniger met je batterij",
+      "Ente verbruikt minder als je het scherm niet aanraakt.",
     ),
   ),
   "no": ChangeLogStrings(
@@ -395,32 +494,41 @@ const _translations = {
     takeALook: "Ta en titt",
     more: "Også i denne oppdateringen",
     summary:
-        "Utforsk kartet ditt etter sted, se videoer i bilde-i-bilde og mer.",
-    map: (
-      "Utforsk kartet ditt",
-      "Hopp til et land eller en by, og se bildene du tok der.",
+        "Lag fotobøker, se minner i fullskjerm, del dem som videoer og mer.",
+    photobook: (
+      "Lag en fotobok",
+      "Gjør et album om til en trykt bok du kan holde i.",
     ),
-    pictureInPicture: (
-      "Bilde-i-bilde",
-      "La en video fortsette å spille mens du bruker andre apper.",
+    albumName: "Året vårt",
+    memories: (
+      "Minner i fullskjerm",
+      "Bildene fyller skjermen og beveger seg rolig mens du ser på.",
     ),
-    approval: (
-      "Se gjennom opplastinger fra gjester",
-      "Godkjenn eller avvis opplastinger via offentlig lenke før andre ser dem.",
+    memoryVideos: (
+      "Del minner som videoer",
+      "Gjør et minne om til en video du kan sende til hvem som helst.",
     ),
-    sharedUploads: (
-      "Opplastinger til delte album",
-      "Se fremdriften mens bildene dine legges til.",
+    backup: (
+      "Følg sikkerhetskopieringen",
+      "Startskjermen viser hvor mange bilder som er sikkerhetskopiert.",
     ),
-    freeUpSpace: (
-      "Frigjør lagringsplass",
-      "Det går raskere å fjerne sikkerhetskopierte bilder.",
+    placeMap: ("Se et sted på kartet", "Åpne et sted og trykk på kartknappen."),
+    details: (
+      "Sveip gjennom bildedetaljer",
+      "Se detaljene for neste bilde med ett sveip.",
     ),
-    backupStatus: (
-      "Status for sikkerhetskopi",
-      "En tydeligere oversikt over hver opplasting.",
+    captureDates: (
+      "Riktige datoer på reise",
+      "Bildene blir på dagen du tok dem.",
     ),
-    subscriptionHelp: ("Hjelp med abonnement", "Svar om planer og betaling."),
+    postQuantum: (
+      "Postkvantekryptering",
+      "Gjør deling, innlogging og casting klare for kvantedatamaskiner.",
+    ),
+    battery: (
+      "Sparer batteri",
+      "Ente bruker mindre strøm når du ikke berører skjermen.",
+    ),
   ),
   "pl": ChangeLogStrings(
     giftStorage: "Podaruj darmową przestrzeń",
@@ -429,34 +537,43 @@ const _translations = {
     takeALook: "Rzuć okiem",
     more: "Także w tej aktualizacji",
     summary:
-        "Odkrywaj mapę według miejsc, oglądaj filmy w trybie obraz w obrazie i nie tylko.",
-    map: (
-      "Odkrywaj swoją mapę",
-      "Przejdź do dowolnego kraju lub miasta i zobacz zrobione tam zdjęcia.",
+        "Twórz fotoksiążki, oglądaj wspomnienia na pełnym ekranie, udostępniaj je jako filmy i nie tylko.",
+    photobook: (
+      "Stwórz fotoksiążkę",
+      "Zamień album w drukowaną książkę, którą weźmiesz do ręki.",
     ),
-    pictureInPicture: (
-      "Obraz w obrazie",
-      "Oglądaj film dalej, korzystając z innych aplikacji.",
+    albumName: "Nasz rok",
+    memories: (
+      "Wspomnienia na pełnym ekranie",
+      "Zdjęcia wypełniają ekran i delikatnie się poruszają.",
     ),
-    approval: (
-      "Sprawdzaj zdjęcia od gości",
-      "Zatwierdzaj lub odrzucaj pliki przesłane przez publiczny link, zanim zobaczą je inni.",
+    memoryVideos: (
+      "Udostępniaj wspomnienia jako filmy",
+      "Zamień wspomnienie w film, który wyślesz każdemu.",
     ),
-    sharedUploads: (
-      "Przesyłanie do udostępnionych albumów",
-      "Zobacz postęp dodawania Twoich zdjęć.",
+    backup: (
+      "Postęp kopii zapasowej",
+      "Ekran główny pokazuje, ile zdjęć ma już kopię.",
     ),
-    freeUpSpace: (
-      "Zwolnij miejsce",
-      "Usuwanie zdjęć z kopią zapasową jest szybsze.",
+    placeMap: (
+      "Zobacz miejsce na mapie",
+      "Otwórz miejsce i stuknij przycisk mapy.",
     ),
-    backupStatus: (
-      "Status kopii zapasowej",
-      "Czytelniejszy widok każdego przesyłania.",
+    details: (
+      "Przesuwaj szczegóły zdjęć",
+      "Zobacz szczegóły kolejnego zdjęcia jednym przesunięciem.",
     ),
-    subscriptionHelp: (
-      "Pomoc dotycząca subskrypcji",
-      "Odpowiedzi na temat planów i płatności.",
+    captureDates: (
+      "Właściwe daty w podróży",
+      "Zdjęcia zostają przy dniu, w którym je zrobiono.",
+    ),
+    postQuantum: (
+      "Szyfrowanie postkwantowe",
+      "Przygotowuje udostępnianie, logowanie i przesyłanie na TV na erę komputerów kwantowych.",
+    ),
+    battery: (
+      "Oszczędza baterię",
+      "Ente zużywa mniej energii, gdy nie dotykasz ekranu.",
     ),
   ),
   "pt_BR": ChangeLogStrings(
@@ -466,31 +583,43 @@ const _translations = {
     takeALook: "Dê uma olhada",
     more: "Também nesta atualização",
     summary:
-        "Explore seu mapa por lugar, assista a vídeos em picture in picture e muito mais.",
-    map: (
-      "Explore seu mapa",
-      "Vá direto a qualquer país ou cidade e veja as fotos que você tirou lá.",
+        "Crie fotolivros, veja memórias em tela cheia, compartilhe como vídeos e muito mais.",
+    photobook: (
+      "Crie um fotolivro",
+      "Transforme um álbum em um livro impresso para ter em mãos.",
     ),
-    pictureInPicture: (
-      "Picture in picture",
-      "Mantenha um vídeo tocando enquanto usa outros apps.",
+    albumName: "Nosso ano",
+    memories: (
+      "Memórias em tela cheia",
+      "As fotos preenchem a tela e se movem suavemente enquanto você assiste.",
     ),
-    approval: (
-      "Revise envios de convidados",
-      "Aprove ou rejeite envios feitos pelo link público antes que outras pessoas vejam.",
+    memoryVideos: (
+      "Compartilhe memórias como vídeos",
+      "Transforme uma memória em um vídeo para enviar a quem quiser.",
     ),
-    sharedUploads: (
-      "Envios para álbuns compartilhados",
-      "Veja o progresso enquanto suas fotos são adicionadas.",
+    backup: (
+      "Veja o progresso do backup",
+      "A tela inicial mostra quantas fotos já têm backup.",
     ),
-    freeUpSpace: (
-      "Liberar espaço",
-      "Remover fotos já salvas ficou mais rápido.",
+    placeMap: (
+      "Veja um lugar no mapa",
+      "Abra um lugar e toque no botão do mapa.",
     ),
-    backupStatus: ("Estado do backup", "Uma visão mais clara de cada envio."),
-    subscriptionHelp: (
-      "Ajuda com a assinatura",
-      "Respostas sobre planos e cobrança.",
+    details: (
+      "Deslize pelos detalhes",
+      "Veja os detalhes da próxima foto com um só gesto.",
+    ),
+    captureDates: (
+      "Datas certas ao viajar",
+      "As fotos ficam no dia em que você as tirou.",
+    ),
+    postQuantum: (
+      "Criptografia pós-quântica",
+      "Prepara o compartilhamento, o login e a transmissão para os computadores quânticos.",
+    ),
+    battery: (
+      "Gasta menos bateria",
+      "O Ente usa menos energia quando você não toca na tela.",
     ),
   ),
   "pt_PT": ChangeLogStrings(
@@ -500,34 +629,43 @@ const _translations = {
     takeALook: "Dê uma vista de olhos",
     more: "Também nesta atualização",
     summary:
-        "Explore o seu mapa por local, veja vídeos em picture in picture e muito mais.",
-    map: (
-      "Explore o seu mapa",
-      "Vá diretamente a qualquer país ou cidade e veja as fotos que tirou lá.",
+        "Crie fotolivros, veja memórias em ecrã inteiro, partilhe-as como vídeos e muito mais.",
+    photobook: (
+      "Crie um fotolivro",
+      "Transforme um álbum num livro impresso para ter nas mãos.",
     ),
-    pictureInPicture: (
-      "Picture in picture",
-      "Mantenha um vídeo a reproduzir enquanto usa outras apps.",
+    albumName: "O nosso ano",
+    memories: (
+      "Memórias em ecrã inteiro",
+      "As fotos preenchem o ecrã e movem-se suavemente enquanto vê.",
     ),
-    approval: (
-      "Reveja envios de convidados",
-      "Aprove ou rejeite envios feitos pela ligação pública antes de outras pessoas os verem.",
+    memoryVideos: (
+      "Partilhe memórias como vídeos",
+      "Transforme uma memória num vídeo para enviar a quem quiser.",
     ),
-    sharedUploads: (
-      "Envios para álbuns partilhados",
-      "Veja o progresso enquanto as suas fotos são adicionadas.",
+    backup: (
+      "Veja o progresso da cópia",
+      "O ecrã principal mostra quantas fotos já têm cópia.",
     ),
-    freeUpSpace: (
-      "Libertar espaço",
-      "Remover fotos já guardadas é mais rápido.",
+    placeMap: (
+      "Veja um local no mapa",
+      "Abra um local e toque no botão do mapa.",
     ),
-    backupStatus: (
-      "Status da cópia de segurança",
-      "Uma vista mais clara de cada envio.",
+    details: (
+      "Deslize pelos detalhes",
+      "Veja os detalhes da foto seguinte com um só gesto.",
     ),
-    subscriptionHelp: (
-      "Ajuda com a subscrição",
-      "Respostas sobre planos e faturação.",
+    captureDates: (
+      "Datas certas em viagem",
+      "As fotos ficam no dia em que as tirou.",
+    ),
+    postQuantum: (
+      "Encriptação pós-quântica",
+      "Prepara a partilha, o início de sessão e a transmissão para os computadores quânticos.",
+    ),
+    battery: (
+      "Gasta menos bateria",
+      "O Ente usa menos energia quando não toca no ecrã.",
     ),
   ),
   "ro": ChangeLogStrings(
@@ -537,34 +675,43 @@ const _translations = {
     takeALook: "Aruncați o privire",
     more: "Tot în această actualizare",
     summary:
-        "Explorați harta după loc, urmăriți videoclipuri în picture in picture și multe altele.",
-    map: (
-      "Explorați harta",
-      "Treceți direct la orice țară sau oraș și vedeți fotografiile făcute acolo.",
+        "Creați albume foto tipărite, urmăriți amintiri pe tot ecranul, distribuiți-le ca videoclipuri și multe altele.",
+    photobook: (
+      "Creați o carte foto",
+      "Transformați un album într-o carte tipărită pe care o puteți ține în mână.",
     ),
-    pictureInPicture: (
-      "Picture in picture",
-      "Lăsați un videoclip să ruleze în timp ce folosiți alte aplicații.",
+    albumName: "Anul nostru",
+    memories: (
+      "Amintiri pe tot ecranul",
+      "Fotografiile umplu ecranul și se mișcă lin în timp ce priviți.",
     ),
-    approval: (
-      "Verificați încărcările invitaților",
-      "Aprobați sau respingeți încărcările prin linkul public înainte ca alții să le vadă.",
+    memoryVideos: (
+      "Distribuiți amintiri ca videoclipuri",
+      "Transformați o amintire într-un videoclip pe care îl puteți trimite oricui.",
     ),
-    sharedUploads: (
-      "Încărcări în albume partajate",
-      "Vedeți progresul în timp ce fotografiile sunt adăugate.",
+    backup: (
+      "Vedeți progresul copierii",
+      "Ecranul principal arată câte fotografii au copie de rezervă.",
     ),
-    freeUpSpace: (
-      "Eliberați spațiu",
-      "Ștergerea fotografiilor salvate este mai rapidă.",
+    placeMap: (
+      "Vedeți un loc pe hartă",
+      "Deschideți un loc și atingeți butonul hărții.",
     ),
-    backupStatus: (
-      "Stare copie de rezervă",
-      "O imagine mai clară a fiecărei încărcări.",
+    details: (
+      "Glisați între detalii foto",
+      "Vedeți detaliile fotografiei următoare cu o glisare.",
     ),
-    subscriptionHelp: (
-      "Ajutor pentru abonament",
-      "Răspunsuri despre planuri și facturare.",
+    captureDates: (
+      "Date corecte în călătorii",
+      "Fotografiile rămân în ziua în care le-ați făcut.",
+    ),
+    postQuantum: (
+      "Criptare post-cuantică",
+      "Pregătește distribuirea, conectarea și difuzarea pentru calculatoarele cuantice.",
+    ),
+    battery: (
+      "Consumă mai puțină baterie",
+      "Ente folosește mai puțină energie când nu atingeți ecranul.",
     ),
   ),
   "ru": ChangeLogStrings(
@@ -574,32 +721,44 @@ const _translations = {
     takeALook: "Посмотреть",
     more: "Также в этом обновлении",
     summary:
-        "Исследуйте карту по местам, смотрите видео в режиме «картинка в картинке» и не только.",
-    map: (
-      "Исследуйте свою карту",
-      "Переходите к любой стране или городу и смотрите снятые там фото.",
+        "Создавайте фотокниги, смотрите воспоминания на весь экран, делитесь ими в виде видео и не только.",
+    photobook: (
+      "Создайте фотокнигу",
+      "Превратите альбом в печатную книгу, которую можно взять в руки.",
     ),
-    pictureInPicture: (
-      "Картинка в картинке",
-      "Видео продолжает воспроизводиться, пока вы пользуетесь другими приложениями.",
+    albumName: "Наш год",
+    memories: (
+      "Воспоминания на весь экран",
+      "Фото заполняют экран и плавно движутся во время просмотра.",
     ),
-    approval: (
-      "Проверяйте загрузки гостей",
-      "Одобряйте или отклоняйте загрузки по публичной ссылке, прежде чем их увидят другие.",
+    memoryVideos: (
+      "Делитесь воспоминаниями в видео",
+      "Превратите воспоминание в видео, которое можно отправить кому угодно.",
     ),
-    sharedUploads: (
-      "Загрузки в общие альбомы",
-      "Следите за ходом добавления ваших фото.",
+    backup: (
+      "Следите за копированием",
+      "На главном экране видно, сколько фото уже скопировано.",
     ),
-    freeUpSpace: (
-      "Освободить место",
-      "Удаление сохранённых фото стало быстрее.",
+    placeMap: (
+      "Посмотрите место на карте",
+      "Откройте место и нажмите кнопку карты.",
     ),
-    backupStatus: (
-      "Статус резервного копирования",
-      "Более понятный вид каждой загрузки.",
+    details: (
+      "Листайте подробности фото",
+      "Смотрите подробности следующего фото одним движением.",
     ),
-    subscriptionHelp: ("Помощь с подпиской", "Ответы о тарифах и оплате."),
+    captureDates: (
+      "Верные даты в поездках",
+      "Фото остаются в том дне, когда вы их сняли.",
+    ),
+    postQuantum: (
+      "Постквантовое шифрование",
+      "Готовит обмен, вход и трансляцию к появлению квантовых компьютеров.",
+    ),
+    battery: (
+      "Бережёт батарею",
+      "Ente тратит меньше энергии, когда вы не касаетесь экрана.",
+    ),
   ),
   "sv": ChangeLogStrings(
     giftStorage: "Ge bort gratis lagring",
@@ -608,32 +767,44 @@ const _translations = {
     takeALook: "Ta en titt",
     more: "Också i den här uppdateringen",
     summary:
-        "Utforska din karta efter plats, titta på videor i bild-i-bild och mer.",
-    map: (
-      "Utforska din karta",
-      "Hoppa till ett land eller en stad och se fotona du tog där.",
+        "Skapa fotoböcker, se minnen i helskärm, dela dem som videor och mer.",
+    photobook: (
+      "Skapa en fotobok",
+      "Gör ett album till en tryckt bok du kan hålla i.",
     ),
-    pictureInPicture: (
-      "Bild-i-bild",
-      "Låt en video fortsätta spelas medan du använder andra appar.",
+    albumName: "Vårt år",
+    memories: (
+      "Minnen i helskärm",
+      "Foton fyller skärmen och rör sig mjukt medan du tittar.",
     ),
-    approval: (
-      "Granska gästers uppladdningar",
-      "Godkänn eller avvisa uppladdningar via offentlig länk innan andra ser dem.",
+    memoryVideos: (
+      "Dela minnen som videor",
+      "Gör ett minne till en video du kan skicka till vem som helst.",
     ),
-    sharedUploads: (
-      "Uppladdningar till delade album",
-      "Se förloppet medan dina foton läggs till.",
+    backup: (
+      "Följ säkerhetskopieringen",
+      "Startskärmen visar hur många foton som är säkerhetskopierade.",
     ),
-    freeUpSpace: (
-      "Frigör utrymme",
-      "Det går snabbare att ta bort säkerhetskopierade foton.",
+    placeMap: (
+      "Se en plats på kartan",
+      "Öppna en plats och tryck på kartknappen.",
     ),
-    backupStatus: (
-      "Säkerhetskopieringsstatus",
-      "En tydligare bild av varje uppladdning.",
+    details: (
+      "Svep genom fotouppgifter",
+      "Se uppgifterna för nästa foto med ett svep.",
     ),
-    subscriptionHelp: ("Hjälp med abonnemang", "Svar om planer och betalning."),
+    captureDates: (
+      "Rätt datum på resan",
+      "Foton ligger kvar på dagen du tog dem.",
+    ),
+    postQuantum: (
+      "Postkvantkryptering",
+      "Gör delning, inloggning och castning redo för kvantdatorer.",
+    ),
+    battery: (
+      "Snålare med batteriet",
+      "Ente drar mindre ström när du inte rör skärmen.",
+    ),
   ),
   "tr": ChangeLogStrings(
     giftStorage: "Ücretsiz depolama hediye edin",
@@ -642,31 +813,43 @@ const _translations = {
     takeALook: "Göz atın",
     more: "Bu güncellemede ayrıca",
     summary:
-        "Haritanızı yere göre keşfedin, videoları resim içinde resim modunda izleyin ve daha fazlası.",
-    map: (
-      "Haritanızı keşfedin",
-      "Dilediğiniz ülkeye veya şehre gidin ve orada çektiğiniz fotoğrafları görün.",
+        "Fotoğraf kitapları yapın, anıları tam ekran izleyin, video olarak paylaşın ve daha fazlası.",
+    photobook: (
+      "Fotoğraf kitabı yapın",
+      "Bir albümü elinize alabileceğiniz basılı bir kitaba dönüştürün.",
     ),
-    pictureInPicture: (
-      "Resim içinde resim",
-      "Başka uygulamaları kullanırken videonuz oynatılmaya devam etsin.",
+    albumName: "Bizim yılımız",
+    memories: (
+      "Tam ekran anılar",
+      "Fotoğraflar ekranı doldurur ve siz izlerken yavaşça hareket eder.",
     ),
-    approval: (
-      "Misafir yüklemelerini inceleyin",
-      "Herkese açık bağlantıyla yüklenenleri başkaları görmeden önce onaylayın veya reddedin.",
+    memoryVideos: (
+      "Anıları video olarak paylaşın",
+      "Bir anıyı herkese gönderebileceğiniz bir videoya dönüştürün.",
     ),
-    sharedUploads: (
-      "Paylaşılan albüm yüklemeleri",
-      "Fotoğraflarınız eklenirken ilerlemeyi görün.",
+    backup: (
+      "Yedekleme durumunu görün",
+      "Ana ekran kaç fotoğrafın yedeklendiğini gösterir.",
     ),
-    freeUpSpace: (
-      "Cihaz alanını boşaltın",
-      "Yedeklenen fotoğrafları silmek artık daha hızlı.",
+    placeMap: (
+      "Bir yeri haritada görün",
+      "Bir yeri açın ve harita düğmesine dokunun.",
     ),
-    backupStatus: ("Yedekleme durumu", "Her yüklemenin daha net görünümü."),
-    subscriptionHelp: (
-      "Abonelik yardımı",
-      "Planlar ve faturalandırma hakkında yanıtlar.",
+    details: (
+      "Fotoğraf ayrıntılarını kaydırın",
+      "Sonraki fotoğrafın ayrıntılarını tek kaydırmayla görün.",
+    ),
+    captureDates: (
+      "Seyahatte doğru tarihler",
+      "Fotoğraflar çektiğiniz günde kalır.",
+    ),
+    postQuantum: (
+      "Kuantum sonrası şifreleme",
+      "Paylaşımı, girişi ve yayınlamayı kuantum bilgisayarlara hazırlar.",
+    ),
+    battery: (
+      "Pilinizi daha az harcar",
+      "Ekrana dokunmadığınızda Ente daha az güç kullanır.",
     ),
   ),
   "uk": ChangeLogStrings(
@@ -676,34 +859,43 @@ const _translations = {
     takeALook: "Переглянути",
     more: "Також у цьому оновленні",
     summary:
-        "Досліджуйте мапу за місцями, дивіться відео в режимі «картинка в картинці» та багато іншого.",
-    map: (
-      "Досліджуйте свою мапу",
-      "Переходьте до будь-якої країни чи міста й переглядайте зроблені там фото.",
+        "Створюйте фотокниги, дивіться спогади на весь екран, діліться ними як відео та багато іншого.",
+    photobook: (
+      "Створіть фотокнигу",
+      "Перетворіть альбом на друковану книгу, яку можна взяти в руки.",
     ),
-    pictureInPicture: (
-      "Картинка в картинці",
-      "Відео продовжує відтворюватися, поки ви користуєтеся іншими застосунками.",
+    albumName: "Наш рік",
+    memories: (
+      "Спогади на весь екран",
+      "Фото заповнюють екран і плавно рухаються під час перегляду.",
     ),
-    approval: (
-      "Перевіряйте завантаження гостей",
-      "Схвалюйте або відхиляйте завантаження за публічним посиланням, перш ніж їх побачать інші.",
+    memoryVideos: (
+      "Діліться спогадами як відео",
+      "Перетворіть спогад на відео, яке можна надіслати будь-кому.",
     ),
-    sharedUploads: (
-      "Завантаження до спільних альбомів",
-      "Стежте за перебігом додавання ваших фото.",
+    backup: (
+      "Стежте за копіюванням",
+      "На головному екрані видно, скільки фото вже скопійовано.",
     ),
-    freeUpSpace: (
-      "Звільнити місце",
-      "Видалення збережених фото стало швидшим.",
+    placeMap: (
+      "Перегляньте місце на мапі",
+      "Відкрийте місце й торкніться кнопки мапи.",
     ),
-    backupStatus: (
-      "Стан резервного копіювання",
-      "Зрозуміліший вигляд кожного завантаження.",
+    details: (
+      "Гортайте подробиці фото",
+      "Дивіться подробиці наступного фото одним рухом.",
     ),
-    subscriptionHelp: (
-      "Допомога з передплатою",
-      "Відповіді про тарифи й оплату.",
+    captureDates: (
+      "Правильні дати в подорожах",
+      "Фото залишаються в тому дні, коли ви їх зняли.",
+    ),
+    postQuantum: (
+      "Постквантове шифрування",
+      "Готує обмін, вхід і трансляцію до появи квантових комп’ютерів.",
+    ),
+    battery: (
+      "Береже батарею",
+      "Ente витрачає менше енергії, коли ви не торкаєтеся екрана.",
     ),
   ),
   "vi": ChangeLogStrings(
@@ -713,28 +905,40 @@ const _translations = {
     takeALook: "Xem thử",
     more: "Cũng có trong bản cập nhật này",
     summary:
-        "Khám phá bản đồ theo địa điểm, xem video ở chế độ hình trong hình và nhiều hơn nữa.",
-    map: (
-      "Khám phá bản đồ của bạn",
-      "Chuyển đến bất kỳ quốc gia hay thành phố nào và xem ảnh bạn đã chụp ở đó.",
+        "Tạo sách ảnh, xem kỷ niệm toàn màn hình, chia sẻ dưới dạng video và nhiều hơn nữa.",
+    photobook: (
+      "Tạo sách ảnh",
+      "Biến album thành cuốn sách in bạn có thể cầm trên tay.",
     ),
-    pictureInPicture: (
-      "Hình trong hình",
-      "Tiếp tục phát video khi bạn dùng ứng dụng khác.",
+    albumName: "Năm của chúng ta",
+    memories: (
+      "Kỷ niệm toàn màn hình",
+      "Ảnh lấp đầy màn hình và chuyển động nhẹ nhàng khi bạn xem.",
     ),
-    approval: (
-      "Xem lại ảnh khách tải lên",
-      "Chấp nhận hoặc từ chối ảnh tải lên qua liên kết công khai trước khi người khác nhìn thấy.",
+    memoryVideos: (
+      "Chia sẻ kỷ niệm dưới dạng video",
+      "Biến kỷ niệm thành video để gửi cho bất kỳ ai.",
     ),
-    sharedUploads: (
-      "Tải lên album chia sẻ",
-      "Xem tiến trình khi ảnh của bạn được thêm vào.",
+    backup: (
+      "Xem tiến trình sao lưu",
+      "Màn hình chính cho biết bao nhiêu ảnh đã được sao lưu.",
     ),
-    freeUpSpace: ("Giải phóng dung lượng", "Xóa ảnh đã sao lưu nhanh hơn."),
-    backupStatus: ("Trạng thái sao lưu", "Xem từng lượt tải lên rõ ràng hơn."),
-    subscriptionHelp: (
-      "Trợ giúp về gói đăng ký",
-      "Giải đáp về gói và thanh toán.",
+    placeMap: (
+      "Xem địa điểm trên bản đồ",
+      "Mở một địa điểm rồi chạm vào nút bản đồ.",
+    ),
+    details: (
+      "Vuốt xem chi tiết ảnh",
+      "Xem chi tiết của ảnh tiếp theo chỉ với một lần vuốt.",
+    ),
+    captureDates: ("Đúng ngày khi đi xa", "Ảnh vẫn ở đúng ngày bạn đã chụp."),
+    postQuantum: (
+      "Mã hóa hậu lượng tử",
+      "Giúp việc chia sẻ, đăng nhập và phát lên TV sẵn sàng cho máy tính lượng tử.",
+    ),
+    battery: (
+      "Đỡ tốn pin hơn",
+      "Ente dùng ít điện hơn khi bạn không chạm vào màn hình.",
     ),
   ),
   "zh_CN": ChangeLogStrings(
@@ -743,14 +947,17 @@ const _translations = {
     tapToContinue: "点击继续",
     takeALook: "去看看",
     more: "本次更新还有",
-    summary: "按地点探索地图，以画中画观看视频，还有更多新功能。",
-    map: ("探索您的地图", "前往任意国家或城市，查看您在那里拍摄的照片。"),
-    pictureInPicture: ("画中画", "使用其他应用时继续播放视频。"),
-    approval: ("审核访客上传", "在其他人看到之前，批准或拒绝通过公开链接上传的内容。"),
-    sharedUploads: ("共享相册上传", "查看照片的添加进度。"),
-    freeUpSpace: ("释放空间", "清理已备份照片的速度更快。"),
-    backupStatus: ("备份状态", "更清晰地查看每项上传。"),
-    subscriptionHelp: ("订阅帮助", "有关方案和账单的解答。"),
+    summary: "制作照片书、全屏观看回忆、将回忆分享为视频，还有更多新功能。",
+    photobook: ("制作照片书", "把相册变成一本可以捧在手中的印刷书。"),
+    albumName: "我们的一年",
+    memories: ("全屏回忆", "照片铺满屏幕，并在观看时轻轻移动。"),
+    memoryVideos: ("将回忆分享为视频", "把回忆变成视频，发送给任何人。"),
+    backup: ("查看备份进度", "主屏幕会显示已备份多少张照片。"),
+    placeMap: ("在地图上查看地点", "打开一个地点，然后点按地图按钮。"),
+    details: ("滑动查看照片详情", "轻轻一滑，即可查看下一张照片的详情。"),
+    captureDates: ("旅途中日期依然准确", "照片会留在您拍摄的那一天。"),
+    postQuantum: ("后量子加密", "让共享、登录和投放为量子计算机时代做好准备。"),
+    battery: ("更省电", "您不触碰屏幕时，Ente 耗电更少。"),
   ),
   "zh_TW": ChangeLogStrings(
     giftStorage: "贈送免費儲存空間",
@@ -758,13 +965,16 @@ const _translations = {
     tapToContinue: "輕點繼續",
     takeALook: "去看看",
     more: "本次更新還有",
-    summary: "依地點探索地圖，以子母畫面觀看影片，還有更多新功能。",
-    map: ("探索您的地圖", "前往任何國家或城市，查看您在那裡拍攝的照片。"),
-    pictureInPicture: ("子母畫面", "使用其他應用程式時繼續播放影片。"),
-    approval: ("審核訪客上傳", "在其他人看到之前，核准或拒絕透過公開連結上傳的內容。"),
-    sharedUploads: ("共享相簿上傳", "查看照片的加入進度。"),
-    freeUpSpace: ("釋放空間", "清理已備份照片的速度更快。"),
-    backupStatus: ("備份狀態", "更清楚地查看每項上傳。"),
-    subscriptionHelp: ("訂閱說明", "有關方案和帳單的解答。"),
+    summary: "製作相片書、全螢幕觀看回憶、將回憶分享為影片，還有更多新功能。",
+    photobook: ("製作相片書", "把相簿變成一本可以捧在手中的印刷書。"),
+    albumName: "我們的一年",
+    memories: ("全螢幕回憶", "照片填滿螢幕，並在觀看時輕輕移動。"),
+    memoryVideos: ("將回憶分享為影片", "把回憶變成影片，傳送給任何人。"),
+    backup: ("查看備份進度", "主畫面會顯示已備份多少張照片。"),
+    placeMap: ("在地圖上查看地點", "開啟一個地點，然後點按地圖按鈕。"),
+    details: ("滑動查看照片詳細資料", "輕輕一滑，即可查看下一張照片的詳細資料。"),
+    captureDates: ("旅途中日期依然正確", "照片會留在您拍攝的那一天。"),
+    postQuantum: ("後量子加密", "讓分享、登入和投放為量子電腦時代做好準備。"),
+    battery: ("更省電", "您不觸碰螢幕時，Ente 耗電更少。"),
   ),
 };

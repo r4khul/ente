@@ -1,15 +1,18 @@
 import "dart:async";
 import "dart:math" as math;
-import "dart:ui" as ui;
 
 import "package:ente_components/ente_components.dart";
 import "package:ente_components/hugeicons.dart";
 import "package:material_ui/material_ui.dart";
 import "package:photos/ui/notification/update/kit/change_log_art.dart";
+import "package:photos/ui/notification/update/kit/change_log_phone.dart";
+
+export "package:photos/ui/notification/update/kit/change_log_art.dart"
+    show ChangeLogPhoto;
 
 typedef ChangeLogIcon = List<List<dynamic>>;
 
-enum ChangeLogTone { green, blue, purple, pink }
+enum ChangeLogTone { green, violet, blue, pink, azure, indigo }
 
 class ChangeLogRelease {
   const ChangeLogRelease({
@@ -76,6 +79,8 @@ class ChangeLogStory {
     required this.description,
     required this.tone,
     required this.visual,
+    this.photos = const [],
+    this.dwell,
     this.onTakeALook,
     this.audience = ChangeLogAudience.everyone,
   });
@@ -84,6 +89,8 @@ class ChangeLogStory {
   final String description;
   final ChangeLogTone tone;
   final Widget visual;
+  final List<ChangeLogPhoto> photos;
+  final Duration? dwell;
   final Future<void> Function(BuildContext context)? onTakeALook;
   final ChangeLogAudience audience;
 }
@@ -166,70 +173,73 @@ class ChangeLogStage extends StatelessWidget {
 class ChangeLogTheme extends InheritedWidget {
   const ChangeLogTheme({
     required this.appTheme,
-    required this.samples,
+    required this.art,
     required super.child,
     super.key,
   });
 
   final ThemeData appTheme;
 
-  final Map<(int, ChangeLogSampleShape), ui.Image> samples;
+  final ChangeLogArt art;
 
   static ChangeLogTheme of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ChangeLogTheme>()!;
 
   @override
   bool updateShouldNotify(ChangeLogTheme oldWidget) =>
-      oldWidget.appTheme != appTheme || oldWidget.samples != samples;
-}
-
-enum ChangeLogSampleShape {
-  square(Size(360, 360)),
-  tall(Size(720, 1080)),
-  wide(Size(720, 480));
-
-  const ChangeLogSampleShape(this.size);
-
-  final Size size;
+      oldWidget.appTheme != appTheme || oldWidget.art != art;
 }
 
 class ChangeLogSample extends StatelessWidget {
-  const ChangeLogSample(
-    this.index, {
-    this.shape = ChangeLogSampleShape.square,
-    super.key,
-  });
+  const ChangeLogSample(this.photo, {super.key});
 
-  final int index;
-  final ChangeLogSampleShape shape;
+  final ChangeLogPhoto photo;
 
   @override
   Widget build(BuildContext context) {
-    return RawImage(
-      image: ChangeLogTheme.of(context).samples[(index, shape)] ??=
-          paintChangeLogArt(index, shape.size),
-      fit: BoxFit.cover,
+    final art = ChangeLogTheme.of(context).art;
+    return ListenableBuilder(
+      listenable: art,
+      builder: (context, _) {
+        final image = art.image(photo);
+        return SizedBox.expand(
+          child: image == null
+              ? DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: photo.tint,
+                    ),
+                  ),
+                )
+              : RawImage(image: image, fit: BoxFit.cover),
+        );
+      },
     );
   }
 }
 
 class ChangeLogPhotoGrid extends StatelessWidget {
-  const ChangeLogPhotoGrid({super.key});
+  const ChangeLogPhotoGrid({required this.photos, super.key});
 
   static const _columns = 3;
+  static const _rows = 6;
+
+  final List<ChangeLogPhoto> photos;
 
   @override
   Widget build(BuildContext context) {
-    return GridView.builder(
+    return GridView.count(
       physics: const NeverScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
-      itemCount: _columns * 6,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: _columns,
-        mainAxisSpacing: 1,
-        crossAxisSpacing: 1,
-      ),
-      itemBuilder: (context, index) => ChangeLogSample(index),
+      crossAxisCount: _columns,
+      mainAxisSpacing: 1,
+      crossAxisSpacing: 1,
+      children: [
+        for (var i = 0; i < _columns * _rows; i++)
+          ChangeLogSample(photos[i % photos.length]),
+      ],
     );
   }
 }
@@ -239,43 +249,37 @@ class ChangeLogDeviceFrame extends StatelessWidget {
 
   static const screenWidth = 375.0;
   static const _width = 342.0;
-  static const _bezel = 6.0;
-  static const _scale = (_width - _bezel * 2) / screenWidth;
+  static const _scale = (_width - ChangeLogPhone.edge * 2) / screenWidth;
   static const _bleed = 120.0;
   static const overflow = _bleed / _scale;
-  static const _screenPadding = EdgeInsets.only(top: 20, bottom: 34);
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.componentColors;
     return ExcludeSemantics(
       child: IgnorePointer(
         child: LayoutBuilder(
           builder: (context, constraints) {
             final height = constraints.maxHeight + _bleed;
-            final screen = Size(screenWidth, (height - _bezel) / _scale);
+            final padding = EdgeInsets.only(
+              top: ChangeLogPhone.safeTop,
+              bottom: 34,
+            );
+            final screen = Size(
+              screenWidth,
+              (height - ChangeLogPhone.edge) / _scale,
+            );
             return OverflowBox(
               alignment: Alignment.topCenter,
               minWidth: 0,
               minHeight: 0,
               maxWidth: double.infinity,
               maxHeight: double.infinity,
-              child: Container(
+              child: SizedBox(
                 width: _width,
                 height: height,
-                padding: const EdgeInsets.fromLTRB(_bezel, _bezel, _bezel, 0),
-                decoration: BoxDecoration(
-                  color: colors.specialWhiteOverlay,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(44),
-                  ),
-                ),
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(38),
-                  ),
+                child: ChangeLogPhone(
                   child: FittedBox(
                     fit: BoxFit.fill,
                     child: SizedBox.fromSize(
@@ -285,8 +289,8 @@ class ChangeLogDeviceFrame extends StatelessWidget {
                         child: MediaQuery(
                           data: MediaQuery.of(context).copyWith(
                             size: screen,
-                            padding: _screenPadding,
-                            viewPadding: _screenPadding,
+                            padding: padding,
+                            viewPadding: padding,
                             viewInsets: EdgeInsets.zero,
                             textScaler: TextScaler.noScaling,
                           ),

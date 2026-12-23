@@ -1,1025 +1,564 @@
+import "dart:async";
 import "dart:math" as math;
+import "dart:typed_data";
 import "dart:ui" as ui;
 
+import "package:flutter/scheduler.dart";
+import "package:logging/logging.dart";
 import "package:material_ui/material_ui.dart";
 
-typedef _Scene = void Function(Canvas canvas, Size size, math.Random random);
+typedef _Vector = (double, double, double);
 
-const _scenes = <_Scene>[
-  _hills,
-  _sea,
-  _blooms,
-  _night,
-  _facade,
-  _lake,
-  _shore,
-  _pines,
-  _dunes,
-  _clouds,
-];
+enum _Scene {
+  mist(0.32),
+  sea(0.12),
+  city(0.17),
+  night(0.7),
+  summit(0.35),
+  lake(1),
+  desert(0.3);
 
-ui.Image paintChangeLogArt(int seed, Size size) {
-  final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder, Offset.zero & size);
-  final random = math.Random(_mix(seed));
-  canvas.clipRect(Offset.zero & size);
-  _scenes[seed % _scenes.length](canvas, size, random);
-  _finish(canvas, size, random);
-  final picture = recorder.endRecording();
-  final image = picture.toImageSync(size.width.round(), size.height.round());
-  picture.dispose();
-  return image;
+  const _Scene(this.cost);
+
+  final double cost;
+
+  bool get isSideLit => index > night.index;
 }
 
-int _mix(int seed) {
-  var value = ((seed + 1) * 0x9E3779B1) & 0x7fffffff;
-  value ^= value >> 15;
-  value = (value * 0x85EBCA6B) & 0x7fffffff;
-  value ^= value >> 13;
-  value = (value * 0xC2B2AE35) & 0x7fffffff;
-  return value ^ (value >> 16);
+class _Light {
+  const _Light({
+    required this.sun,
+    required this.side,
+    required this.sunlight,
+    required this.overhead,
+    required this.skyline,
+  });
+
+  static const golden = _Light(
+    sun: (-0.45, 0.13, 1),
+    side: (-0.86, 0.34, -0.16),
+    sunlight: (2.6, 1.61, 0.83),
+    overhead: (0.17, 0.27, 0.46),
+    skyline: (0.84, 0.62, 0.45),
+  );
+  static const sunset = _Light(
+    sun: (0.1, 0.055, 1),
+    side: (-0.86, 0.24, -0.16),
+    sunlight: (2.2, 0.92, 0.37),
+    overhead: (0.085, 0.135, 0.27),
+    skyline: (0.74, 0.42, 0.29),
+  );
+  static const noon = _Light(
+    sun: (-0.75, 0.62, 0.35),
+    side: (-0.75, 0.62, 0.35),
+    sunlight: (2.7, 2.51, 2.21),
+    overhead: (0.075, 0.2, 0.47),
+    skyline: (0.46, 0.6, 0.74),
+  );
+  static const dusk = _Light(
+    sun: (0.5, 0.05, 0.9),
+    side: (0.8, 0.3, -0.2),
+    sunlight: (0.65, 0.47, 0.5),
+    overhead: (0.055, 0.09, 0.19),
+    skyline: (0.4, 0.37, 0.46),
+  );
+  static const moon = _Light(
+    sun: (-0.72, 0.4, -0.3),
+    side: (-0.72, 0.4, -0.3),
+    sunlight: (0.16, 0.19, 0.24),
+    overhead: (0.01, 0.016, 0.034),
+    skyline: (0.05, 0.058, 0.072),
+  );
+
+  final _Vector sun;
+  final _Vector side;
+  final _Vector sunlight;
+  final _Vector overhead;
+  final _Vector skyline;
 }
 
-Color _hsl(
-  double hue,
-  double saturation,
-  double lightness, [
-  double alpha = 1,
-]) => HSLColor.fromAHSL(
-  alpha,
-  hue % 360,
-  saturation.clamp(0.0, 1.0),
-  lightness.clamp(0.0, 1.0),
-).toColor();
-
-double _between(math.Random random, double from, double to) =>
-    from + random.nextDouble() * (to - from);
-
-T _pick<T>(math.Random random, List<T> options) =>
-    options[random.nextInt(options.length)];
-
-Paint _vertical(Rect rect, List<Color> colors, [List<double>? stops]) =>
-    Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: colors,
-        stops: stops,
-      ).createShader(rect);
-
-void _glow(Canvas canvas, Offset center, double radius, Color color) {
-  canvas.drawCircle(
-    center,
-    radius,
-    Paint()
-      ..shader = RadialGradient(
-        colors: [color, color.withValues(alpha: 0)],
-      ).createShader(Rect.fromCircle(center: center, radius: radius)),
+enum ChangeLogPhoto {
+  milkyWay._(
+    _Scene.night,
+    5.75,
+    _Light.moon,
+    isLarge: true,
+    tint: [Color(0xFF313346), Color(0xFF0F1219)],
+  ),
+  alpineLake._(
+    _Scene.lake,
+    6.67,
+    _Light.noon,
+    isLarge: true,
+    tint: [Color(0xFF9FBAD2), Color(0xFF58758C)],
+  ),
+  duneSunset._(
+    _Scene.desert,
+    22.08,
+    _Light.sunset,
+    isLarge: true,
+    tint: [Color(0xFFC5A8A3), Color(0xFFD7975E)],
+  ),
+  lakeSunset._(
+    _Scene.lake,
+    7.82,
+    _Light.sunset,
+    isLarge: true,
+    tint: [Color(0xFFB8A2AA), Color(0xFF6C5C5E)],
+  ),
+  openSea._(
+    _Scene.sea,
+    1.15,
+    _Light.noon,
+    tint: [Color(0xFFBACDDD), Color(0xFF86A3BC)],
+  ),
+  seaSunset._(
+    _Scene.sea,
+    2.3,
+    _Light.sunset,
+    tint: [Color(0xFFE5CCBC), Color(0xFFA99A96)],
+  ),
+  blueRidges._(
+    _Scene.mist,
+    17.02,
+    _Light.noon,
+    tint: [Color(0xFFADC3D6), Color(0xFF697D82)],
+  ),
+  warmRidges._(
+    _Scene.mist,
+    18.17,
+    _Light.sunset,
+    tint: [Color(0xFFD6B9B1), Color(0xFF8A6E59)],
+  ),
+  cityLights._(
+    _Scene.city,
+    14.26,
+    _Light.golden,
+    tint: [Color(0xFF322325), Color(0xFF4A3226)],
+  ),
+  snowPeaks._(
+    _Scene.summit,
+    22.54,
+    _Light.noon,
+    tint: [Color(0xFFBACCDE), Color(0xFF687C92)],
+  ),
+  peaksSunset._(
+    _Scene.summit,
+    4.37,
+    _Light.sunset,
+    tint: [Color(0xFFCCB1AC), Color(0xFF755E5C)],
+  ),
+  paleDunes._(
+    _Scene.desert,
+    20.93,
+    _Light.noon,
+    tint: [Color(0xFFC0CDD9), Color(0xFFE9DCC9)],
+  ),
+  greenLake._(
+    _Scene.lake,
+    11.04,
+    _Light.golden,
+    tint: [Color(0xFFCFC8C7), Color(0xFF8C8580)],
+  ),
+  amberLake._(
+    _Scene.lake,
+    11.5,
+    _Light.sunset,
+    tint: [Color(0xFFBDA4A7), Color(0xFF83655F)],
+  ),
+  peaksDusk._(
+    _Scene.summit,
+    14.03,
+    _Light.dusk,
+    tint: [Color(0xFF858BAD), Color(0xFF404256)],
   );
+
+  const ChangeLogPhoto._(
+    this._scene,
+    this._seed,
+    this._light, {
+    required this.tint,
+    this.isLarge = false,
+  });
+
+  final _Scene _scene;
+  final double _seed;
+  final _Light _light;
+  final bool isLarge;
+  final List<Color> tint;
+
+  Size get _size => isLarge ? const Size(720, 1080) : const Size.square(360);
 }
 
-Path _ridge(
-  Size size,
-  math.Random random, {
-  required double at,
-  required double height,
-  double roughness = 0.3,
-  bool sharp = false,
-}) {
-  final phaseA = _between(random, 0, 6.283);
-  final phaseB = _between(random, 0, 6.283);
-  final phaseC = _between(random, 0, 6.283);
-  final turnsA = _between(random, 0.6, 1.4);
-  final turnsB = _between(random, 2, 3.6);
-  final turnsC = _between(random, 5, 9);
-  final path = Path()..moveTo(0, size.height);
-  const steps = 120;
-  for (var step = 0; step <= steps; step++) {
-    final x = step / steps;
-    var wave = math.sin(x * turnsA * 6.283 + phaseA) * 0.6;
-    final second = math.sin(x * turnsB * 6.283 + phaseB);
-    wave += (sharp ? 1 - second.abs() * 2 : second) * roughness;
-    final third = math.sin(x * turnsC * 6.283 + phaseC);
-    wave +=
-        (sharp ? 1 - third.abs() * 2 : third) *
-        roughness *
-        (sharp ? 0.16 : 0.3);
-    path.lineTo(x * size.width, (at - wave * height) * size.height);
-  }
-  return path
-    ..lineTo(size.width, size.height)
-    ..close();
-}
+@visibleForTesting
+class ChangeLogPacer {
+  static const slowestPace = 2048.0;
+  static const startPace = 4096.0;
+  static const untimedPace = 8192.0;
+  static const fullPace = 131072.0;
+  static const budgetMicros = 4000.0;
+  static const steadiestBaselineMicros = 8000.0;
+  static const patienceFrames = 60;
+  static const _baselineSamples = 3;
+  static const _missesAllowed = 3;
+  static const _longestRest = 512;
 
-({List<Color> sky, double hue, Color sun}) _weather(math.Random random) {
-  final shift = _between(random, -10, 10);
-  return _pick(random, [
-    (
-      sky: [
-        _hsl(248 + shift, 0.5, 0.56),
-        _hsl(338 + shift, 0.72, 0.76),
-        _hsl(34 + shift, 0.95, 0.78),
-      ],
-      hue: 275 + shift,
-      sun: _hsl(45, 1, 0.9),
-    ),
-    (
-      sky: [
-        _hsl(208 + shift, 0.62, 0.62),
-        _hsl(200 + shift, 0.6, 0.8),
-        _hsl(44 + shift, 0.85, 0.86),
-      ],
-      hue: 145 + shift,
-      sun: _hsl(50, 1, 0.94),
-    ),
-    (
-      sky: [
-        _hsl(262 + shift, 0.42, 0.3),
-        _hsl(300 + shift, 0.4, 0.48),
-        _hsl(18 + shift, 0.85, 0.66),
-      ],
-      hue: 250 + shift,
-      sun: _hsl(28, 1, 0.82),
-    ),
-    (
-      sky: [
-        _hsl(196 + shift, 0.5, 0.7),
-        _hsl(165 + shift, 0.4, 0.82),
-        _hsl(60 + shift, 0.6, 0.88),
-      ],
-      hue: 170 + shift,
-      sun: _hsl(55, 0.9, 0.95),
-    ),
-  ]);
-}
+  final _baselines = <double>[];
+  double pace = startPace;
+  bool canTune = false;
+  bool isTiming = false;
+  bool isStalled = false;
+  double _limit = fullPace;
+  int _misses = 0;
+  int _rest = 0;
+  int _restStrips = 64;
+  int _framesWaited = 0;
 
-void _birds(Canvas canvas, Size size, math.Random random) {
-  if (random.nextInt(3) == 0) return;
-  final unit = size.shortestSide;
-  final flock = Offset(
-    _between(random, 0.2, 0.8) * size.width,
-    _between(random, 0.12, 0.3) * size.height,
-  );
-  final paint = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round
-    ..strokeWidth = unit * 0.006
-    ..color = const Color(0xFF1B1B2B).withValues(alpha: 0.55);
-  final count = 2 + random.nextInt(4);
-  for (var index = 0; index < count; index++) {
-    final at =
-        flock +
-        Offset(_between(random, -0.16, 0.16), _between(random, -0.07, 0.07)) *
-            unit;
-    final span = unit * _between(random, 0.018, 0.032);
-    canvas.drawPath(
-      Path()
-        ..moveTo(at.dx - span, at.dy - span * 0.35)
-        ..quadraticBezierTo(
-          at.dx - span * 0.4,
-          at.dy - span * 0.6,
-          at.dx,
-          at.dy,
-        )
-        ..quadraticBezierTo(
-          at.dx + span * 0.4,
-          at.dy - span * 0.6,
-          at.dx + span,
-          at.dy - span * 0.35,
-        ),
-      paint,
-    );
-  }
-}
+  bool get wantsTrial => canTune && _rest <= 0;
 
-void _hills(Canvas canvas, Size size, math.Random random) {
-  final rect = Offset.zero & size;
-  final weather = _weather(random);
-  canvas.drawRect(rect, _vertical(rect, weather.sky));
-  final sun = Offset(
-    _between(random, 0.22, 0.78) * size.width,
-    _between(random, 0.34, 0.5) * size.height,
-  );
-  _glow(canvas, sun, size.width * 0.6, weather.sun.withValues(alpha: 0.5));
-  canvas.drawCircle(
-    sun,
-    _between(random, 0.06, 0.1) * size.width,
-    Paint()..color = weather.sun,
-  );
-  final layers = 4 + random.nextInt(2);
-  for (var layer = 0; layer < layers; layer++) {
-    final depth = layer / (layers - 1);
-    final at = 0.56 + depth * 0.36;
-    final path = _ridge(
-      size,
-      random,
-      at: at,
-      height: layer == 0 ? 0.13 : 0.07 - depth * 0.03,
-      roughness: 0.42 - depth * 0.2,
-      sharp: layer == 0,
-    );
-    final top = Color.lerp(
-      weather.sky.last,
-      _hsl(weather.hue, 0.45, 0.5),
-      0.35 + depth * 0.4,
-    )!;
-    final bottom = _hsl(weather.hue, 0.5, 0.34 - depth * 0.2);
-    canvas.drawPath(
-      path,
-      _vertical(
-        Rect.fromLTWH(0, (at - 0.1) * size.height, size.width, size.height),
-        [top, bottom],
-        const [0, 0.5],
-      ),
-    );
-  }
-  _birds(canvas, size, math.Random(random.nextInt(1 << 30)));
-}
+  bool get hasBaseline => _baselines.length >= _baselineSamples;
 
-void _sea(Canvas canvas, Size size, math.Random random) {
-  final rect = Offset.zero & size;
-  final weather = _weather(random);
-  final horizon = _between(random, 0.5, 0.6) * size.height;
-  canvas.drawRect(rect, _vertical(rect, weather.sky, const [0, 0.35, 0.6]));
-  final sun = Offset(
-    _between(random, 0.3, 0.7) * size.width,
-    horizon - _between(random, 0.04, 0.16) * size.height,
-  );
-  _glow(canvas, sun, size.width * 0.55, weather.sun.withValues(alpha: 0.55));
-  canvas.drawCircle(sun, size.width * 0.075, Paint()..color = weather.sun);
-  if (random.nextBool()) {
-    canvas.drawPath(
-      _ridge(
-        Size(size.width, horizon),
-        random,
-        at: 1.02,
-        height: 0.05,
-        roughness: 0.5,
-        sharp: true,
-      ),
-      Paint()..color = _hsl(weather.hue, 0.3, 0.42),
-    );
+  bool holdsFrame() {
+    if (!isTiming) {
+      _framesWaited = 0;
+      return false;
+    }
+    if (++_framesWaited > patienceFrames) isStalled = true;
+    return true;
   }
-  final sea = Rect.fromLTRB(0, horizon, size.width, size.height);
-  final seaHue = _between(random, 190, 215);
-  canvas.drawRect(
-    sea,
-    _vertical(sea, [
-      Color.lerp(_hsl(seaHue, 0.55, 0.5), weather.sky.last, 0.35)!,
-      _hsl(seaHue, 0.7, 0.2),
-    ]),
-  );
-  final bars = Paint()..strokeCap = StrokeCap.round;
-  for (var row = 0; row < 46; row++) {
-    final depth = row / 45;
-    final y = horizon + (0.008 + math.pow(depth, 1.5) * 0.98) * sea.height;
-    final spread = (0.04 + depth * 0.2) * size.width;
-    final width = _between(random, 0.15, 0.85) * spread;
-    final x = sun.dx + _between(random, -1, 1) * spread * 0.45;
-    bars
-      ..color = weather.sun.withValues(alpha: 0.7 - depth * 0.45)
-      ..strokeWidth = (0.0025 + depth * 0.005) * size.height;
-    canvas.drawLine(Offset(x - width / 2, y), Offset(x + width / 2, y), bars);
-  }
-  for (var index = 0; index < 22; index++) {
-    final depth = random.nextDouble();
-    final y = horizon + (0.04 + depth * 0.94) * sea.height;
-    final width = (0.03 + depth * 0.12) * size.width;
-    final x = random.nextDouble() * size.width;
-    bars
-      ..color = Colors.white.withValues(alpha: 0.1 + depth * 0.08)
-      ..strokeWidth = (0.003 + depth * 0.006) * size.height;
-    canvas.drawLine(Offset(x, y), Offset(x + width, y), bars);
-  }
-  _birds(canvas, size, math.Random(random.nextInt(1 << 30)));
-}
 
-void _dunes(Canvas canvas, Size size, math.Random random) {
-  final rect = Offset.zero & size;
-  final hue = _between(random, 20, 38);
-  final blue = random.nextBool();
-  canvas.drawRect(
-    rect,
-    _vertical(
-      rect,
-      blue
-          ? [_hsl(206, 0.6, 0.6), _hsl(196, 0.55, 0.84)]
-          : [_hsl(hue + 8, 0.85, 0.74), _hsl(hue + 16, 0.95, 0.88)],
-    ),
-  );
-  final sun = Offset(
-    _between(random, 0.15, 0.85) * size.width,
-    _between(random, 0.16, 0.3) * size.height,
-  );
-  _glow(canvas, sun, size.width * 0.4, Colors.white.withValues(alpha: 0.6));
-  canvas.drawCircle(sun, size.width * 0.05, Paint()..color = Colors.white);
-  const layers = 5;
-  for (var layer = 0; layer < layers; layer++) {
-    final depth = layer / (layers - 1);
-    final at = 0.5 + depth * 0.42;
-    final path = _ridge(
-      size,
-      random,
-      at: at,
-      height: 0.07 - depth * 0.02,
-      roughness: 0.12,
-    );
-    canvas.drawPath(
-      path,
-      _vertical(
-        Rect.fromLTWH(
-          0,
-          (at - 0.08) * size.height,
-          size.width,
-          size.height * 0.4,
-        ),
-        [
-          _hsl(hue + 6, 0.8, 0.74 - depth * 0.12),
-          _hsl(hue - 4, 0.72, 0.5 - depth * 0.18),
-        ],
-      ),
-    );
-    canvas.drawPath(
-      path,
-      Paint()
-        ..shader = LinearGradient(
-          begin: sun.dx < size.width / 2
-              ? Alignment.centerLeft
-              : Alignment.centerRight,
-          end: sun.dx < size.width / 2
-              ? Alignment.centerRight
-              : Alignment.centerLeft,
-          colors: [
-            Colors.white.withValues(alpha: 0.1),
-            _hsl(hue - 20, 0.6, 0.2, 0.22),
-          ],
-        ).createShader(rect),
-    );
-  }
-  _birds(canvas, size, math.Random(random.nextInt(1 << 30)));
-}
+  void rest() => _rest--;
 
-void _night(Canvas canvas, Size size, math.Random random) {
-  final rect = Offset.zero & size;
-  final hue = _between(random, 218, 268);
-  canvas.drawRect(
-    rect,
-    _vertical(rect, [
-      _hsl(hue, 0.6, 0.09),
-      _hsl(hue + 8, 0.5, 0.2),
-      _hsl(hue + 30, 0.42, 0.36),
-    ]),
-  );
-  if (random.nextInt(5) < 2) {
-    final band = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.height * 0.16
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.width * 0.07)
-      ..color = _hsl(_between(random, 130, 175), 0.8, 0.55, 0.5);
-    final path = Path()..moveTo(-size.width * 0.1, size.height * 0.5);
-    path.cubicTo(
-      size.width * 0.3,
-      size.height * _between(random, 0.1, 0.3),
-      size.width * 0.6,
-      size.height * _between(random, 0.4, 0.6),
-      size.width * 1.1,
-      size.height * _between(random, 0.15, 0.35),
-    );
-    canvas.drawPath(path, band);
+  void addBaseline(double micros) {
+    _baselines
+      ..add(micros)
+      ..sort();
+    if (hasBaseline && _baselines[1] > steadiestBaselineMicros) stopTuning();
   }
-  final star = Paint();
-  for (var index = 0; index < 90; index++) {
-    star.color = Colors.white.withValues(alpha: _between(random, 0.25, 1));
-    canvas.drawCircle(
-      Offset(
-        random.nextDouble() * size.width,
-        math.pow(random.nextDouble(), 1.4) * size.height * 0.72,
-      ),
-      _between(random, 0.0015, 0.005) * size.width,
-      star,
-    );
-  }
-  final moon = Offset(
-    _between(random, 0.2, 0.8) * size.width,
-    _between(random, 0.16, 0.34) * size.height,
-  );
-  final radius = _between(random, 0.07, 0.1) * size.width;
-  _glow(canvas, moon, radius * 5, _hsl(48, 0.9, 0.9, 0.28));
-  canvas.saveLayer(
-    Rect.fromCircle(center: moon, radius: radius * 1.2),
-    Paint(),
-  );
-  canvas.drawCircle(moon, radius, Paint()..color = _hsl(48, 0.85, 0.92));
-  if (random.nextBool()) {
-    canvas.drawCircle(
-      moon + Offset(radius * 0.5, -radius * 0.18),
-      radius * 0.95,
-      Paint()..blendMode = BlendMode.clear,
-    );
-  }
-  canvas.restore();
-  for (var layer = 0; layer < 3; layer++) {
-    final depth = layer / 2;
-    canvas.drawPath(
-      _ridge(
-        size,
-        random,
-        at: 0.72 + depth * 0.2,
-        height: 0.09 - depth * 0.04,
-        roughness: 0.45,
-        sharp: layer < 2,
-      ),
-      Paint()..color = _hsl(hue, 0.5, 0.17 - depth * 0.07),
-    );
-  }
-}
 
-void _facade(Canvas canvas, Size size, math.Random random) {
-  final rect = Offset.zero & size;
-  final wall = _pick(random, [
-    _hsl(36, 0.72, 0.62),
-    _hsl(14, 0.62, 0.6),
-    _hsl(350, 0.5, 0.78),
-    _hsl(46, 0.8, 0.7),
-    _hsl(204, 0.42, 0.72),
-    _hsl(24, 0.3, 0.86),
-  ]);
-  final wallHsl = HSLColor.fromColor(wall);
-  canvas.drawRect(
-    rect,
-    _vertical(rect, [
-      wallHsl.withLightness((wallHsl.lightness + 0.06).clamp(0, 1)).toColor(),
-      wallHsl.withLightness((wallHsl.lightness - 0.06).clamp(0, 1)).toColor(),
-    ]),
-  );
-  final columns = 3 + random.nextInt(2);
-  final rows = 3 + random.nextInt(2);
-  final cellWidth = size.width / columns;
-  final cellHeight = size.height / rows;
-  final windowWidth = cellWidth * _between(random, 0.42, 0.56);
-  final windowHeight = cellHeight * _between(random, 0.5, 0.64);
-  final shutters = random.nextBool();
-  final shutterColor = _pick(random, [
-    _hsl(165, 0.4, 0.3),
-    _hsl(210, 0.45, 0.36),
-    _hsl(8, 0.55, 0.42),
-    _hsl(40, 0.2, 0.95),
-  ]);
-  final trim = Paint()..color = Colors.white.withValues(alpha: 0.82);
-  final offset = _between(random, -0.3, 0.3) * cellWidth;
-  for (var row = -1; row <= rows; row++) {
-    for (var column = -1; column <= columns; column++) {
-      final center = Offset(
-        (column + 0.5) * cellWidth + offset,
-        (row + 0.5) * cellHeight + cellHeight * 0.12,
-      );
-      final frame = Rect.fromCenter(
-        center: center,
-        width: windowWidth,
-        height: windowHeight,
-      );
-      final edge = windowWidth * 0.07;
-      canvas.drawRect(frame.inflate(edge), trim);
-      final lit = random.nextInt(6) == 0;
-      canvas.drawRect(
-        frame,
-        _vertical(
-          frame,
-          lit
-              ? [_hsl(44, 0.95, 0.8), _hsl(32, 0.9, 0.62)]
-              : [_hsl(212, 0.3, 0.38), _hsl(215, 0.35, 0.16)],
-        ),
-      );
-      canvas.drawLine(
-        frame.topCenter,
-        frame.bottomCenter,
-        Paint()
-          ..color = trim.color
-          ..strokeWidth = edge * 0.7,
-      );
-      canvas.drawLine(
-        Offset(frame.left, frame.top + frame.height * 0.36),
-        Offset(frame.right, frame.top + frame.height * 0.36),
-        Paint()
-          ..color = trim.color
-          ..strokeWidth = edge * 0.7,
-      );
-      if (shutters) {
-        final shutter = Paint()..color = shutterColor;
-        final width = windowWidth * 0.42;
-        canvas.drawRect(
-          Rect.fromLTWH(
-            frame.left - edge - width,
-            frame.top,
-            width,
-            frame.height,
-          ),
-          shutter,
-        );
-        canvas.drawRect(
-          Rect.fromLTWH(frame.right + edge, frame.top, width, frame.height),
-          shutter,
-        );
+  void stopTuning() {
+    canTune = false;
+    pace = math.max(pace, untimedPace);
+  }
+
+  void addTrial(double micros) {
+    if (micros - _baselines[1] <= budgetMicros) {
+      _misses = 0;
+      if (pace < _limit) {
+        pace *= 2;
       } else {
-        final box = Rect.fromLTWH(
-          frame.left - edge * 2,
-          frame.bottom + edge,
-          frame.width + edge * 4,
-          frame.height * 0.1,
-        );
-        canvas.drawRect(box, Paint()..color = _hsl(20, 0.3, 0.3));
-        if (random.nextInt(3) > 0) {
-          for (var bloom = 0; bloom < 7; bloom++) {
-            canvas.drawCircle(
-              Offset(
-                box.left + (bloom + 0.5) / 7 * box.width,
-                box.top - _between(random, 0, 1) * box.height,
-              ),
-              box.height * _between(random, 0.5, 0.9),
-              Paint()
-                ..color = bloom.isEven
-                    ? _hsl(_between(random, 110, 140), 0.45, 0.36)
-                    : _hsl(_between(random, 330, 372), 0.75, 0.68),
-            );
-          }
-        }
+        _settle();
+      }
+    } else if (++_misses >= _missesAllowed) {
+      _misses = 0;
+      if (pace <= slowestPace) {
+        _settle();
+      } else {
+        pace /= 2;
+        _limit = pace;
       }
     }
   }
-  final shade = Path()
-    ..moveTo(size.width * _between(random, 0.3, 0.8), 0)
-    ..lineTo(size.width, 0)
-    ..lineTo(size.width, size.height)
-    ..lineTo(size.width * _between(random, -0.2, 0.3), size.height)
-    ..close();
-  canvas.drawPath(shade, Paint()..color = _hsl(250, 0.5, 0.2, 0.22));
+
+  void _settle() {
+    _rest = _restStrips;
+    _restStrips = math.min(_restStrips * 2, _longestRest);
+    _limit = math.min(pace * 2, fullPace);
+    _baselines.clear();
+  }
 }
 
-void _blooms(Canvas canvas, Size size, math.Random random) {
-  final rect = Offset.zero & size;
-  final green = _between(random, 128, 162);
-  canvas.drawRect(
-    rect,
-    _vertical(rect, [_hsl(green, 0.42, 0.2), _hsl(green + 10, 0.5, 0.1)]),
-  );
-  final unit = size.shortestSide;
-  for (var index = 0; index < 70; index++) {
-    final center = Offset(
-      random.nextDouble() * size.width,
-      random.nextDouble() * size.height,
+class ChangeLogArt extends ChangeNotifier {
+  static final _logger = Logger("ChangeLogArt");
+  static const _probeScene = 7.0;
+  static const _probeSeed = 327.0;
+  static const _probeColor = [39, 223, 214];
+  static const _probeTolerance = 3;
+  static final _pacer = ChangeLogPacer();
+  static ui.FragmentProgram? _program;
+  static Future<void>? _ready;
+  static bool _isVerified = true;
+  static double _detail = 1;
+
+  @visibleForTesting
+  static double debugScale = 1;
+
+  final _images = <ChangeLogPhoto, ui.Image>{};
+  final _requested = <ChangeLogPhoto>[];
+  final _upcoming = <ChangeLogPhoto>[];
+  final _strips = <ui.Image>[];
+  ChangeLogPhoto? _current;
+  int _rows = 0;
+  bool _isScheduled = false;
+  bool _isDisposed = false;
+
+  static Future<void> loadProgram() async {
+    _program ??= await ui.FragmentProgram.fromAsset(
+      "lib/ui/notification/update/kit/change_log_art.frag",
     );
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(_between(random, 0, 3.14));
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset.zero,
-        width: unit * _between(random, 0.1, 0.2),
-        height: unit * _between(random, 0.035, 0.07),
-      ),
-      Paint()
-        ..color = _hsl(
-          green + _between(random, -14, 14),
-          0.45,
-          _between(random, 0.2, 0.4),
-        ),
-    );
-    canvas.restore();
   }
-  final warm = random.nextBool();
-  final count = 11 + random.nextInt(6);
-  final blooms = [
-    for (var index = 0; index < count; index++)
-      (
-        center: Offset(
-          random.nextDouble() * size.width,
-          random.nextDouble() * size.height,
-        ),
-        radius: unit * _between(random, 0.07, 0.15),
-        hue: warm ? _between(random, 18, 58) : _between(random, 318, 362),
-      ),
-  ]..sort((a, b) => a.radius.compareTo(b.radius));
-  for (final bloom in blooms) {
-    final blur = bloom.radius < unit * 0.095;
-    final petals = 5 + random.nextInt(3);
-    final light = _between(random, 0.68, 0.9);
-    final turn = _between(random, 0, 6.283);
-    final paint = Paint()
-      ..color = _hsl(bloom.hue, 0.85, light)
-      ..maskFilter = blur
-          ? MaskFilter.blur(BlurStyle.normal, unit * 0.008)
-          : null;
-    for (var petal = 0; petal < petals; petal++) {
-      final angle = turn + petal / petals * 6.283;
-      canvas.drawCircle(
-        bloom.center +
-            Offset(math.cos(angle), math.sin(angle)) * bloom.radius * 0.55,
-        bloom.radius * 0.52,
-        paint,
+
+  static Future<void> warmUp() async {
+    try {
+      await (_ready ??= _verify()).timeout(const Duration(seconds: 3));
+    } on TimeoutException {
+      _logger.info("The changelog art is still warming up");
+    }
+  }
+
+  static Future<void> _verify() async {
+    try {
+      await loadProgram();
+      final picture = _draw(
+        _program!,
+        size: const Size.square(1),
+        scene: _probeScene,
+        seed: _probeSeed,
+        light: _Light.noon,
       );
-    }
-    canvas.drawCircle(
-      bloom.center,
-      bloom.radius * 0.42,
-      Paint()..color = _hsl(bloom.hue + 8, 0.9, light - 0.14),
-    );
-    canvas.drawCircle(
-      bloom.center,
-      bloom.radius * 0.2,
-      Paint()..color = _hsl(42, 0.95, 0.56),
-    );
-  }
-}
-
-void _shore(Canvas canvas, Size size, math.Random random) {
-  final rect = Offset.zero & size;
-  final unit = size.shortestSide;
-  if (random.nextBool()) {
-    canvas.translate(size.width, 0);
-    canvas.scale(-1, 1);
-  }
-  final sand = _between(random, 30, 42);
-  canvas.drawRect(
-    rect,
-    Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
-        colors: [_hsl(sand, 0.62, 0.84), _hsl(sand - 4, 0.56, 0.76)],
-      ).createShader(rect),
-  );
-  final base = _between(random, 0.4, 0.56);
-  final lean = _between(random, -0.16, 0.16);
-  final phases = [
-    for (var index = 0; index < 4; index++) _between(random, 0, 6.283),
-  ];
-  final turns = [
-    for (var index = 0; index < 4; index++) _between(random, 0.7, 2.6),
-  ];
-  double edge(double y, double shift, int wobble) {
-    final wave =
-        math.sin(y * turns[0] * 6.283 + phases[0]) * 0.05 +
-        math.sin(y * turns[wobble] * 2 * 6.283 + phases[wobble]) * 0.014;
-    return (base + lean * (y - 0.5) + wave + shift) * size.width;
-  }
-
-  Path water(double shift, int wobble) {
-    final path = Path()..moveTo(size.width, 0);
-    const steps = 80;
-    for (var step = 0; step <= steps; step++) {
-      final y = step / steps;
-      path.lineTo(edge(y, shift, wobble), y * size.height);
-    }
-    return path
-      ..lineTo(size.width, size.height)
-      ..close();
-  }
-
-  final sea = _between(random, 172, 192);
-  canvas.drawPath(
-    water(-0.07, 1),
-    Paint()
-      ..color = _hsl(sand - 6, 0.42, 0.62)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, unit * 0.012),
-  );
-  canvas.drawPath(water(-0.022, 2), Paint()..color = Colors.white);
-  canvas.drawPath(water(0, 1), Paint()..color = _hsl(sea, 0.62, 0.7));
-  for (final (shift, color) in [
-    (0.07, _hsl(sea + 4, 0.68, 0.58)),
-    (0.2, _hsl(sea + 12, 0.74, 0.46)),
-    (0.4, _hsl(sea + 22, 0.78, 0.36)),
-  ]) {
-    canvas.drawPath(
-      water(shift, 3),
-      Paint()
-        ..color = color
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, unit * 0.03),
-    );
-  }
-  final foam = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round;
-  for (final (shift, alpha) in [(0.05, 0.75), (0.13, 0.45), (0.26, 0.28)]) {
-    final line = Path();
-    const steps = 80;
-    for (var step = 0; step <= steps; step++) {
-      final y = step / steps;
-      final x = edge(y, shift, 2);
-      step == 0 ? line.moveTo(x, 0) : line.lineTo(x, y * size.height);
-    }
-    canvas.drawPath(
-      line,
-      foam
-        ..strokeWidth = unit * 0.012
-        ..color = Colors.white.withValues(alpha: alpha),
-    );
-  }
-  final shades = [
-    _hsl(4, 0.8, 0.62),
-    _hsl(48, 0.95, 0.62),
-    _hsl(210, 0.75, 0.56),
-    _hsl(150, 0.55, 0.48),
-  ];
-  final count = 3 + random.nextInt(4);
-  for (var index = 0; index < count; index++) {
-    final y = (index + _between(random, 0.2, 0.8)) / count;
-    final center = Offset(
-      edge(y, -_between(random, 0.14, 0.34), 1),
-      y * size.height,
-    );
-    final radius = unit * _between(random, 0.04, 0.055);
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: center + Offset(radius * 0.5, radius * 0.6),
-        width: radius * 2.2,
-        height: radius * 1.9,
-      ),
-      Paint()
-        ..color = _hsl(sand - 10, 0.5, 0.3, 0.28)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.25),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: center + Offset(-radius * 1.5, radius * 0.9),
-          width: radius * 0.8,
-          height: radius * 1.6,
-        ),
-        Radius.circular(radius * 0.12),
-      ),
-      Paint()..color = _pick(random, shades).withValues(alpha: 0.9),
-    );
-    final shade = _pick(random, shades);
-    final turn = _between(random, 0, 6.283);
-    const wedges = 8;
-    for (var wedge = 0; wedge < wedges; wedge++) {
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        turn + wedge / wedges * 6.283,
-        6.283 / wedges,
-        true,
-        Paint()..color = wedge.isEven ? shade : Colors.white,
-      );
-    }
-    canvas.drawCircle(center, radius * 0.1, Paint()..color = Colors.white);
-  }
-}
-
-void _pines(Canvas canvas, Size size, math.Random random) {
-  final rect = Offset.zero & size;
-  final mood = _pick(random, [
-    (sky: [_hsl(150, 0.2, 0.9), _hsl(155, 0.25, 0.74)], hue: 156.0),
-    (sky: [_hsl(32, 0.8, 0.88), _hsl(22, 0.7, 0.74)], hue: 24.0),
-    (sky: [_hsl(214, 0.5, 0.82), _hsl(226, 0.4, 0.66)], hue: 222.0),
-  ]);
-  canvas.drawRect(rect, _vertical(rect, mood.sky));
-  final sun = Offset(
-    _between(random, 0.25, 0.75) * size.width,
-    _between(random, 0.2, 0.34) * size.height,
-  );
-  _glow(canvas, sun, size.width * 0.5, Colors.white.withValues(alpha: 0.7));
-  const layers = 4;
-  for (var layer = 0; layer < layers; layer++) {
-    final depth = layer / (layers - 1);
-    final ground = (0.6 + depth * 0.36) * size.height;
-    final treeHeight = (0.26 + depth * 0.34) * size.height;
-    final count = (9 - depth * 4).round();
-    final color = Color.lerp(
-      mood.sky.last,
-      _hsl(mood.hue, 0.45, 0.14),
-      0.3 + depth * 0.7,
-    )!;
-    final forest = Path();
-    for (var index = 0; index <= count; index++) {
-      final x = (index + _between(random, -0.3, 0.3)) / count * size.width;
-      final height = treeHeight * _between(random, 0.7, 1.1);
-      final width = height * 0.34;
-      const tiers = 5;
-      for (var tier = 0; tier < tiers; tier++) {
-        final top = ground - height + tier / tiers * height * 0.82;
-        final bottom = top + height * 0.36;
-        final half = width * (0.25 + 0.75 * (tier + 1) / tiers) / 2;
-        forest
-          ..moveTo(x, top)
-          ..lineTo(x + half, bottom)
-          ..lineTo(x - half, bottom)
-          ..close();
+      final image = await picture.toImage(1, 1);
+      picture.dispose();
+      final ByteData? pixels;
+      try {
+        pixels = await image.toByteData();
+      } finally {
+        image.dispose();
       }
+      _isVerified = pixels != null && _matchesProbe(pixels);
+      if (!_isVerified) {
+        _logger.warning("The changelog art failed its self-check");
+        _ready = null;
+        return;
+      }
+      final view = ui.PlatformDispatcher.instance.views.firstOrNull;
+      _detail = ((view?.devicePixelRatio ?? 3) / 3).clamp(0.5, 1.0);
+      _pacer.canTune = true;
+    } catch (e, s) {
+      _logger.warning("Failed to warm up the changelog art", e, s);
+      _isVerified = false;
+      _ready = null;
     }
-    canvas.drawPath(
-      forest,
-      Paint()
-        ..color = color
-        ..maskFilter = layer == 0
-            ? MaskFilter.blur(BlurStyle.normal, size.width * 0.004)
-            : null,
-    );
-    final floor = Rect.fromLTRB(
+  }
+
+  static bool _matchesProbe(ByteData pixels) {
+    for (var channel = 0; channel < _probeColor.length; channel++) {
+      final off = pixels.getUint8(channel) - _probeColor[channel];
+      if (off.abs() > _probeTolerance) return false;
+    }
+    return true;
+  }
+
+  Future<void> load() async {
+    try {
+      await (_ready ?? loadProgram());
+      if (!_isDisposed) _schedule();
+    } catch (e, s) {
+      _logger.warning("Failed to load the changelog art", e, s);
+    }
+  }
+
+  ui.Image? image(ChangeLogPhoto photo) {
+    final image = _images[photo];
+    if (image == null && photo != _current && !_requested.contains(photo)) {
+      _upcoming.remove(photo);
+      _requested.add(photo);
+      _schedule();
+    }
+    return image;
+  }
+
+  void prepare(Iterable<ChangeLogPhoto> photos) {
+    for (final photo in photos) {
+      if (_images.containsKey(photo) ||
+          photo == _current ||
+          _requested.contains(photo) ||
+          _upcoming.contains(photo)) {
+        continue;
+      }
+      _upcoming.add(photo);
+    }
+    _schedule();
+  }
+
+  void _schedule({bool forcesFrame = true}) {
+    final isIdle = _current == null && _requested.isEmpty && _upcoming.isEmpty;
+    final canDraw = _program != null && _isVerified && !_pacer.isStalled;
+    if (_isScheduled || !canDraw || isIdle) return;
+    _isScheduled = true;
+    final scheduler = SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        _isScheduled = false;
+        if (_isDisposed) return;
+        final state = SchedulerBinding.instance.lifecycleState;
+        final isVisible = state == null || state == AppLifecycleState.resumed;
+        if (isVisible) _paintNextStrip(_program!);
+        _schedule(forcesFrame: isVisible);
+      });
+    if (forcesFrame) scheduler.scheduleFrame();
+  }
+
+  void _paintNextStrip(ui.FragmentProgram program) {
+    if (_pacer.holdsFrame()) return;
+    final photo = _current ??= (_requested.isEmpty ? _upcoming : _requested)
+        .removeAt(0);
+    final size = _sizeOf(photo);
+    final rows = math.max(1, _pacer.pace / photo._scene.cost ~/ size.width);
+    final area = Rect.fromLTRB(
       0,
-      ground - treeHeight * 0.4,
+      _rows.toDouble(),
       size.width,
-      math.max(size.height, ground + 1),
+      math.min(size.height, _rows.toDouble() + rows),
     );
-    canvas.drawRect(
-      floor,
-      _vertical(
-        floor,
-        [color.withValues(alpha: 0), color],
-        [0, (treeHeight * 0.36 / floor.height).clamp(0.0, 1.0)],
-      ),
+    final isTrial = _pacer.wantsTrial && area.height == rows;
+    if (isTrial && !_pacer.hasBaseline) {
+      unawaited(_time(null, _pacer.addBaseline));
+      return;
+    }
+    final strip = _rasterize(
+      _drawPhoto(program, photo, size, area: area),
+      area.size,
     );
-    if (layer < layers - 1) {
-      final mist = Rect.fromLTRB(
-        0,
-        ground - treeHeight * 0.5,
-        size.width,
-        ground + size.height * 0.04,
-      );
-      canvas.drawRect(
-        mist,
-        _vertical(mist, [
-          mood.sky.first.withValues(alpha: 0),
-          mood.sky.first.withValues(alpha: 0.7),
-        ]),
-      );
+    if (isTrial) {
+      unawaited(_time(strip, _pacer.addTrial));
+    } else {
+      _pacer.rest();
+    }
+    _strips.add(strip);
+    _rows = area.bottom.round();
+    if (_rows < size.height) return;
+    if (_strips.length == 1) {
+      _images[photo] = _strips.removeLast();
+    } else {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      var top = 0.0;
+      for (final strip in _strips) {
+        canvas.drawImage(strip, Offset(0, top), Paint());
+        top += strip.height;
+      }
+      _images[photo] = _rasterize(recorder.endRecording(), size);
+      _clearStrips();
+    }
+    _current = null;
+    _rows = 0;
+    notifyListeners();
+  }
+
+  static Future<void> _time(
+    ui.Image? strip,
+    void Function(double micros) onDone,
+  ) async {
+    _pacer.isTiming = true;
+    final watch = Stopwatch()..start();
+    try {
+      const pixel = Rect.fromLTWH(0, 0, 1, 1);
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      if (strip != null) canvas.drawImageRect(strip, pixel, pixel, Paint());
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(1, 1);
+      picture.dispose();
+      try {
+        await image.toByteData();
+      } finally {
+        image.dispose();
+      }
+      onDone(watch.elapsedMicroseconds.toDouble());
+    } catch (e, s) {
+      _logger.warning("Failed to time the changelog art", e, s);
+      _pacer.stopTuning();
+    } finally {
+      _pacer.isTiming = false;
     }
   }
-}
 
-void _lake(Canvas canvas, Size size, math.Random random) {
-  final rect = Offset.zero & size;
-  final weather = _weather(random);
-  final horizon = _between(random, 0.54, 0.62);
-  canvas.drawRect(rect, _vertical(rect, weather.sky, const [0, 0.35, 0.62]));
-  final sun = Offset(
-    _between(random, 0.2, 0.8) * size.width,
-    (horizon - _between(random, 0.22, 0.34)) * size.height,
-  );
-  _glow(canvas, sun, size.width * 0.5, weather.sun.withValues(alpha: 0.45));
-  final land = Size(size.width, size.height * horizon);
-  final seeds = [random.nextInt(1 << 20), random.nextInt(1 << 20)];
-  void mountains(Canvas canvas) {
-    for (var layer = 0; layer < 2; layer++) {
-      final path = _ridge(
-        land,
-        math.Random(seeds[layer]),
-        at: 0.66 + layer * 0.27,
-        height: 0.26 - layer * 0.2,
-        roughness: layer == 0 ? 0.32 : 0.22,
-        sharp: layer == 0,
-      );
-      canvas.drawPath(
-        path,
-        _vertical(
-          Offset.zero & land,
-          [
-            layer == 0
-                ? Color.lerp(Colors.white, weather.sky[1], 0.25)!
-                : _hsl(weather.hue, 0.35, 0.4),
-            _hsl(weather.hue, 0.45, layer == 0 ? 0.42 : 0.2),
-          ],
-          const [0.35, 0.8],
-        ),
-      );
+  void _clearStrips() {
+    for (final strip in _strips) {
+      strip.dispose();
     }
+    _strips.clear();
   }
 
-  mountains(canvas);
-  final water = Rect.fromLTRB(0, land.height, size.width, size.height);
-  canvas.save();
-  canvas.clipRect(water);
-  canvas.translate(0, land.height * 2);
-  canvas.scale(1, -1);
-  canvas.drawRect(
-    Offset.zero & land,
-    _vertical(Offset.zero & land, weather.sky, const [0, 0.35, 0.62]),
-  );
-  mountains(canvas);
-  canvas.restore();
-  canvas.drawRect(
-    water,
-    _vertical(water, [
-      _hsl(weather.hue, 0.4, 0.3, 0.18),
-      _hsl(weather.hue, 0.5, 0.14, 0.6),
-    ]),
-  );
-  final ripple = Paint()..strokeCap = StrokeCap.round;
-  for (var index = 0; index < 26; index++) {
-    final depth = random.nextDouble();
-    final y = water.top + (0.03 + depth * 0.95) * water.height;
-    final x = random.nextDouble() * size.width;
-    ripple
-      ..color = Colors.white.withValues(alpha: 0.1 + depth * 0.12)
-      ..strokeWidth = (0.003 + depth * 0.006) * size.height;
-    canvas.drawLine(
-      Offset(x, y),
-      Offset(x + (0.04 + depth * 0.16) * size.width, y),
-      ripple,
+  static Size _sizeOf(ChangeLogPhoto photo) {
+    final scale = _detail * debugScale;
+    return Size(
+      math.max(1, (photo._size.width * scale).roundToDouble()),
+      math.max(1, (photo._size.height * scale).roundToDouble()),
     );
   }
-}
 
-void _clouds(Canvas canvas, Size size, math.Random random) {
-  final rect = Offset.zero & size;
-  final weather = _weather(random);
-  canvas.drawRect(rect, _vertical(rect, weather.sky));
-  final unit = size.shortestSide;
-  final sun = Offset(
-    _between(random, 0.2, 0.8) * size.width,
-    _between(random, 0.55, 0.8) * size.height,
+  static ui.Picture _drawPhoto(
+    ui.FragmentProgram program,
+    ChangeLogPhoto photo,
+    Size size, {
+    Rect? area,
+  }) => _draw(
+    program,
+    size: size,
+    area: area,
+    scene: photo._scene.index.toDouble(),
+    seed: photo._seed,
+    light: photo._light,
+    isSideLit: photo._scene.isSideLit,
   );
-  _glow(canvas, sun, size.width * 0.7, weather.sun.withValues(alpha: 0.5));
-  final count = 5 + random.nextInt(3);
-  for (var index = 0; index < count; index++) {
-    final depth = index / (count - 1);
-    final width = unit * _between(random, 0.3, 0.6) * (0.6 + depth * 0.7);
-    final base = Offset(
-      _between(random, -0.1, 1) * size.width,
-      (0.12 + depth * 0.74 + _between(random, -0.05, 0.05)) * size.height,
-    );
-    final puffs = 5 + random.nextInt(3);
-    final cloud = Path();
-    for (var puff = 0; puff < puffs; puff++) {
-      final along = puff / (puffs - 1);
-      final radius =
-          width *
-          (0.1 + 0.14 * math.sin(along * 3.1416)) *
-          _between(random, 0.8, 1.2);
-      cloud.addOval(
-        Rect.fromCircle(
-          center: base + Offset(along * width, -radius * 0.7),
-          radius: radius,
-        ),
-      );
+
+  static ui.Picture _draw(
+    ui.FragmentProgram program, {
+    required Size size,
+    required double scene,
+    required double seed,
+    required _Light light,
+    Rect? area,
+    bool isSideLit = false,
+  }) {
+    final (x, y, z) = isSideLit ? light.side : light.sun;
+    final length = math.sqrt(x * x + y * y + z * z);
+    final gain = isSideLit ? 1.12 : 1.0;
+    final values = [
+      size.width,
+      size.height,
+      scene,
+      seed,
+      x / length,
+      y / length,
+      z / length,
+      light.sunlight.$1 * gain,
+      light.sunlight.$2 * gain,
+      light.sunlight.$3 * gain,
+      light.overhead.$1,
+      light.overhead.$2,
+      light.overhead.$3,
+      light.skyline.$1,
+      light.skyline.$2,
+      light.skyline.$3,
+    ];
+    final shader = program.fragmentShader();
+    for (final (index, value) in values.indexed) {
+      shader.setFloat(index, value);
     }
-    cloud.addRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          base.dx - width * 0.06,
-          base.dy - width * 0.1,
-          width * 1.12,
-          width * 0.1,
-        ),
-        Radius.circular(width * 0.05),
-      ),
-    );
-    final bounds = cloud.getBounds();
-    canvas.drawPath(
-      cloud,
-      Paint()
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, unit * 0.012)
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.white.withValues(alpha: 0.96),
-            Color.lerp(
-              Colors.white,
-              weather.sky.last,
-              0.55,
-            )!.withValues(alpha: 0.9),
-          ],
-        ).createShader(bounds),
-    );
+    final bounds = area ?? Offset.zero & size;
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..translate(-bounds.left, -bounds.top)
+      ..drawRect(bounds, Paint()..shader = shader);
+    final picture = recorder.endRecording();
+    shader.dispose();
+    return picture;
   }
-}
 
-void _finish(Canvas canvas, Size size, math.Random random) {
-  final rect = Offset.zero & size;
-  canvas.drawRect(
-    rect,
-    Paint()
-      ..shader = RadialGradient(
-        radius: 0.95,
-        colors: [
-          Colors.black.withValues(alpha: 0),
-          Colors.black.withValues(alpha: 0.2),
-        ],
-        stops: const [0.55, 1],
-      ).createShader(rect),
-  );
-  final count = (size.width * size.height / 40).clamp(300, 6000).toInt();
-  final light = <Offset>[];
-  final dark = <Offset>[];
-  for (var index = 0; index < count; index++) {
-    (index.isEven ? light : dark).add(
-      Offset(
-        random.nextDouble() * size.width,
-        random.nextDouble() * size.height,
-      ),
-    );
+  static ui.Image _rasterize(ui.Picture picture, Size size) {
+    final image = picture.toImageSync(size.width.round(), size.height.round());
+    picture.dispose();
+    return image;
   }
-  final grain = Paint()
-    ..strokeWidth = math.max(1, size.shortestSide / 320)
-    ..strokeCap = StrokeCap.round;
-  canvas.drawPoints(
-    ui.PointMode.points,
-    light,
-    grain..color = Colors.white.withValues(alpha: 0.09),
-  );
-  canvas.drawPoints(
-    ui.PointMode.points,
-    dark,
-    grain..color = Colors.black.withValues(alpha: 0.09),
-  );
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    _clearStrips();
+    for (final image in _images.values) {
+      image.dispose();
+    }
+    super.dispose();
+  }
 }

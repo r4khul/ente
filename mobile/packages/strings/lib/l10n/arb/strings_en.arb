@@ -2280,7 +2280,7 @@
   "@keep": {
     "description": "Tooltip for the button that keeps the current photo while reviewing old photos."
   },
-  "keepEnteOpenUntilVideoIsReady": "Keep Ente open until your video is ready",
+  "keepEnteOpenUntilVideoIsReady": "Keep the app open until your video is ready",
   "keepOffline": "Keep offline",
   "keepPhotos": "Keep photos",
   "kiloMeterUnit": "km",
