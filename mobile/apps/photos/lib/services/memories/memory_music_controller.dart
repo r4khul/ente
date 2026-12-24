@@ -44,6 +44,10 @@ class MemoryMusicController extends ChangeNotifier {
 
   MemoryMusicTrack? get activeTrack => _activeTrack;
 
+  MemoryMusicTrack? get assignedTrack => _assignments[_activeMemoryID];
+
+  List<MemoryMusicTrack> get tracks => _tracks;
+
   Future<void> activateMemory(
     String memoryID, {
     required bool currentItemIsVideo,

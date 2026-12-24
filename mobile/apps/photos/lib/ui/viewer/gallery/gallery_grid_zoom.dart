@@ -516,9 +516,8 @@ class _GalleryGridZoomState extends State<GalleryGridZoom>
     super.dispose();
   }
 
-  Widget _zoomImage(_ZoomSession session, _ZoomItem item, EnteFile file) {
-    if (file is GallerySelectionTile) return file.child;
-    return GalleryZoomImage(
+  Widget _buildThumbnail(_ZoomSession session, _ZoomItem item, EnteFile file) {
+    final image = GalleryZoomImage(
       animation: _density,
       lower: _lower,
       from: item.from,
@@ -536,10 +535,6 @@ class _GalleryGridZoomState extends State<GalleryGridZoom>
                   useCachedThumbnailAsPlaceholder: true,
                 ),
     );
-  }
-
-  Widget _buildThumbnail(_ZoomSession session, _ZoomItem item, EnteFile file) {
-    final image = _zoomImage(session, item, file);
     if (!item.isSelected) return image;
     return Stack(
       fit: StackFit.expand,

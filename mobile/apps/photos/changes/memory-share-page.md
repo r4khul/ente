@@ -1,0 +1,1 @@
+- (i) Sharing a memory now opens a page with Video, Photos and Collage tabs, where you can pick the song and photos for the video and name the collage.

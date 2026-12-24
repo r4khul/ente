@@ -26,6 +26,7 @@ import "package:photos/models/file/extensions/file_props.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/models/file/file_type.dart";
 import "package:photos/models/memories/memory.dart";
+import "package:photos/models/memories/memory_music_track.dart";
 import "package:photos/models/selected_files.dart";
 import "package:photos/module/download/file.dart";
 import "package:photos/module/download/thumbnail.dart";
@@ -42,6 +43,7 @@ import "package:photos/ui/collections/collection_action_sheet.dart";
 import "package:photos/ui/home/memories/custom_listener.dart";
 import "package:photos/ui/home/memories/memory_music_session.dart";
 import "package:photos/ui/home/memories/memory_progress_indicator.dart";
+import "package:photos/ui/home/memories/memory_share_page.dart";
 import "package:photos/ui/home/memories/memory_share_sheet.dart";
 import "package:photos/ui/home/memories/memory_video_export_sheet.dart";
 import "package:photos/ui/home/memories/memory_video_prefetcher.dart";
@@ -859,7 +861,7 @@ class _FullScreenMemoryState extends State<FullScreenMemory> {
                           _memoryTitleHeight,
                       lastPhoto: last.fileType == FileType.video
                           ? null
-                          : _framedPhoto(
+                          : framedMemoryPhoto(
                               _framing(last, safeIndex),
                               _endPhotoProgress!,
                               ThumbnailWidget(
@@ -1299,13 +1301,11 @@ class _FullScreenMemoryState extends State<FullScreenMemory> {
                     ),
                     padding: const EdgeInsets.fromLTRB(9, 12, 15, 12),
                     onPressed: () => _runWithViewerPaused(
-                      () => _shareMemory(
+                      () => _openMemorySharePage(
                         context,
                         data,
                         widget.title,
                         personID: widget.personID,
-                        showCollage: true,
-                        onCollage: _showEndCard,
                       ),
                     ),
                   ),
@@ -1375,12 +1375,7 @@ class BottomIcons extends StatelessWidget {
               ),
               onPressed: () async {
                 await fullScreenState._runWithViewerPaused(
-                  () => _shareMemory(
-                    context,
-                    inheritedData,
-                    memoryTitle,
-                    personID: fullScreenState.widget.personID,
-                  ),
+                  () => _shareMemory(context, inheritedData, memoryTitle),
                 );
               },
             ),
@@ -1826,28 +1821,12 @@ class _MemoriesZoomWidgetState extends State<MemoriesZoomWidget>
             animation: _controller,
             child: child,
             builder: (context, child) =>
-                _framedPhoto(widget.framing, _controller.value, child!),
+                framedMemoryPhoto(widget.framing, _controller.value, child!),
           ),
         ],
       ),
     );
   }
-}
-
-Widget _framedPhoto(MemoryPhotoFraming framing, double progress, Widget child) {
-  final MemoryPhotoFraming(:start, :end) = framing;
-  final t = Curves.easeInOut.transform(progress);
-  final scale = lerpDouble(start.scale, end.scale, t)!;
-  return Transform.scale(
-    scale: scale,
-    child: FractionalTranslation(
-      translation: Offset(
-        lerpDouble(start.dx, end.dx, t)! / scale,
-        lerpDouble(start.dy, end.dy, t)! / scale,
-      ),
-      child: child,
-    ),
-  );
 }
 
 MemoryPhotoFraming _planPhotoFraming(
@@ -1875,35 +1854,78 @@ MemoryPhotoFraming _planPhotoFraming(
   );
 }
 
-Future<void> _shareMemory(
+bool get _canShareMemoryLink =>
+    !(isLocalGalleryMode && !Configuration.instance.hasConfiguredAccount());
+
+Future<void> _openMemorySharePage(
   BuildContext context,
   FullScreenMemoryData inheritedData,
   String memoryTitle, {
   required String? personID,
-  bool showCollage = false,
-  bool onCollage = false,
 }) async {
+  final currentIndex = _clampedMemoryIndex(
+    inheritedData.indexNotifier.value,
+    inheritedData.memories.length,
+  );
+  if (currentIndex == null) return;
+  final memories = List<Memory>.of(inheritedData.memories);
+  final trimmedTitle = memoryTitle.trim();
+  final title = trimmedTitle.isNotEmpty
+      ? trimmedTitle
+      : context.strings.memories;
+  final audio = MemoryAudioScope.maybeOf(context, listen: false);
+  final music = audio?.controller;
+  final muteVideos = audio?.isVideoMuted ?? false;
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => MemorySharePage(
+        title: title,
+        memories: memories,
+        initialIndex: currentIndex,
+        canShareLink: _canShareMemoryLink,
+        tracks: music?.tracks ?? const [],
+        initialTrack: music == null || music.isMuted
+            ? null
+            : music.activeTrack ?? music.assignedTrack,
+        planFraming: (context, index) => _planVideoFraming(
+          context,
+          memories[index].file,
+          index: index,
+          personID: personID,
+        ),
+        onShareLink: (context, selected) =>
+            _shareMemoryLink(context, selected, memoryTitle),
+        onShareVideo: (context, selected, track) => _shareMemoryVideo(
+          context,
+          selected,
+          originalMemories: memories,
+          memoryTitle: memoryTitle,
+          personID: personID,
+          musicTrack: track,
+          muteVideos: muteVideos,
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _shareMemory(
+  BuildContext context,
+  FullScreenMemoryData inheritedData,
+  String memoryTitle,
+) async {
   if (inheritedData.memories.isEmpty) return;
   final currentIndex = _clampedMemoryIndex(
     inheritedData.indexNotifier.value,
     inheritedData.memories.length,
   );
   if (currentIndex == null) return;
-  final canShowMemoryShareLinkOption =
-      !(isLocalGalleryMode && !Configuration.instance.hasConfiguredAccount());
-  final memories = List<Memory>.of(inheritedData.memories);
   final result = await showMemoryShareSelectionSheet(
     context,
-    memories: memories,
-    initialIndex: onCollage ? memories.length : currentIndex,
-    canShareMemoryLink: canShowMemoryShareLinkOption,
-    collage: showCollage
-        ? MemoryCollage(
-            memories,
-            landscape:
-                MediaQuery.orientationOf(context) == Orientation.landscape,
-          )
-        : null,
+    memories: List<Memory>.of(inheritedData.memories),
+    initialIndex: currentIndex,
+    canShareMemoryLink: _canShareMemoryLink,
   );
   if (!context.mounted || result == null) {
     return;
@@ -1911,38 +1933,48 @@ Future<void> _shareMemory(
 
   switch (result.action) {
     case MemoryShareSheetAction.shareMemory:
-      final shareLinkData = await _getOrCreateMemoryLink(
-        context,
-        result.selectedMemories,
-        memoryTitle,
-      );
-      if (!context.mounted || shareLinkData == null) {
-        return;
-      }
-      final title = memoryTitle.trim();
-      await shareText(
-        formatMemoryShareText(
-          title.isNotEmpty ? title : context.strings.memories,
-          shareLinkData.$1,
-        ),
-        context: context,
-      );
-      return;
-    case MemoryShareSheetAction.shareVideo:
-      await _shareMemoryVideo(
-        context,
-        result.selectedMemories,
-        originalMemories: memories,
-        memoryTitle: memoryTitle,
-        personID: personID,
-      );
+      await _shareMemoryLink(context, result.selectedMemories, memoryTitle);
     case MemoryShareSheetAction.shareItems:
-      await share(
-        context,
-        Memory.filesFromMemories(result.selectedMemories),
-        preparePng: result.collage?.prepare,
-      );
+      await share(context, Memory.filesFromMemories(result.selectedMemories));
   }
+}
+
+Future<void> _shareMemoryLink(
+  BuildContext context,
+  List<Memory> memories,
+  String memoryTitle,
+) async {
+  final shareLinkData = await _getOrCreateMemoryLink(
+    context,
+    memories,
+    memoryTitle,
+  );
+  if (!context.mounted || shareLinkData == null) return;
+  final title = memoryTitle.trim();
+  await shareText(
+    formatMemoryShareText(
+      title.isNotEmpty ? title : context.strings.memories,
+      shareLinkData.$1,
+    ),
+    context: context,
+  );
+}
+
+MemoryPhotoFraming? _planVideoFraming(
+  BuildContext context,
+  EnteFile file, {
+  required int index,
+  required String? personID,
+}) {
+  if (file.fileType == FileType.video) return null;
+  final faces = memoryFaces;
+  return _planPhotoFraming(
+    context,
+    file,
+    faces: faces[file.uploadedFileID] ?? faces[file.localID],
+    personID: personID,
+    reverse: index.isOdd,
+  );
 }
 
 Future<void> _shareMemoryVideo(
@@ -1951,14 +1983,11 @@ Future<void> _shareMemoryVideo(
   required List<Memory> originalMemories,
   required String memoryTitle,
   required String? personID,
+  required MemoryMusicTrack? musicTrack,
+  required bool muteVideos,
 }) async {
-  final memoryAudio = MemoryAudioScope.maybeOf(context, listen: false);
-  final musicTrack = memoryAudio == null || memoryAudio.isMusicMuted
-      ? null
-      : memoryAudio.controller?.activeTrack;
   final File? video;
   try {
-    final faces = memoryFaces;
     final selected = memories.toSet();
     final files = <EnteFile>[];
     final framing = <MemoryPhotoFraming?>[];
@@ -1967,15 +1996,7 @@ Future<void> _shareMemoryVideo(
       final file = memory.file;
       files.add(file);
       framing.add(
-        file.fileType == FileType.video
-            ? null
-            : _planPhotoFraming(
-                context,
-                file,
-                faces: faces[file.uploadedFileID] ?? faces[file.localID],
-                personID: personID,
-                reverse: index.isOdd,
-              ),
+        _planVideoFraming(context, file, index: index, personID: personID),
       );
     }
     video = await showMemoryVideoExportSheet(
@@ -1988,7 +2009,7 @@ Future<void> _shareMemoryVideo(
         memories: originalMemories,
       ),
       musicTrack: musicTrack,
-      muteVideos: memoryAudio?.isVideoMuted ?? false,
+      muteVideos: muteVideos,
     );
   } catch (e) {
     if (context.mounted) {

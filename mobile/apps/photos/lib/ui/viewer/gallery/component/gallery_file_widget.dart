@@ -48,15 +48,6 @@ Color galleryFileSelectionColor(
   return Colors.white;
 }
 
-class GallerySelectionTile extends EnteFile {
-  final Widget child;
-
-  GallerySelectionTile(this.child) {
-    localID = "gallery-selection-${identityHashCode(this)}";
-    fileType = FileType.image;
-  }
-}
-
 class GalleryFileWidget extends StatefulWidget {
   final EnteFile file;
   final SelectedFiles? selectedFiles;
@@ -157,13 +148,17 @@ class _GalleryFileWidgetState extends State<GalleryFileWidget> {
     return fileContent;
   }
 
-  Widget _thumbnail(String heroTag, bool isPhoto) {
-    final file = widget.file;
-    if (file is GallerySelectionTile) return file.child;
+  Widget _buildFileContent(BuildContext context) {
+    final disableSelection =
+        GalleryContextState.of(context)?.disableSelection ?? false;
+    final String heroTag = widget.tag + widget.file.tag;
+    final isPhoto =
+        widget.file.fileType == FileType.image ||
+        widget.file.fileType == FileType.livePhoto;
     final effectiveThumbnailSize =
         widget.thumbnailSize ??
         (widget.photoGridSize <= 3 ? thumbnailLargeSize : thumbnailSmallSize);
-    return ThumbnailWidget(
+    final Widget thumbnailWidget = ThumbnailWidget(
       widget.file,
       diskLoadDeferDuration: galleryThumbnailDiskLoadDeferDuration,
       serverLoadDeferDuration: galleryThumbnailServerLoadDeferDuration,
@@ -180,16 +175,6 @@ class _GalleryFileWidgetState extends State<GalleryFileWidget> {
           : AvatarType.xs,
       shouldShowVideoDuration: true,
     );
-  }
-
-  Widget _buildFileContent(BuildContext context) {
-    final disableSelection =
-        GalleryContextState.of(context)?.disableSelection ?? false;
-    final String heroTag = widget.tag + widget.file.tag;
-    final isPhoto =
-        widget.file.fileType == FileType.image ||
-        widget.file.fileType == FileType.livePhoto;
-    final thumbnailWidget = _thumbnail(heroTag, isPhoto);
     final heroChild = isPhoto
         ? KeyedSubtree(key: _heroThumbnailKey, child: thumbnailWidget)
         : thumbnailWidget;
@@ -330,13 +315,11 @@ class _GalleryFileWidgetState extends State<GalleryFileWidget> {
 
   void _onLongPressNoSelectionLimit(BuildContext context, EnteFile file) {
     final selectedFiles = widget.selectedFiles;
-    if (selectedFiles != null && selectedFiles.files.isEmpty) {
+    if (selectedFiles == null || selectedFiles.files.isNotEmpty) {
+      _routeToDetailPage(file, context);
+    } else {
       _toggleFileSelection(file);
       _handleLongPressForSwipe();
-    } else if (file is GallerySelectionTile) {
-      if (selectedFiles != null) _toggleFileSelection(file);
-    } else {
-      _routeToDetailPage(file, context);
     }
   }
 

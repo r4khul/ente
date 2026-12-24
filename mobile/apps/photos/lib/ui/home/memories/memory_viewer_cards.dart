@@ -14,7 +14,7 @@ import "package:photos/models/memories/memory.dart";
 import "package:photos/module/download/file.dart";
 import "package:photos/module/download/thumbnail.dart";
 import "package:photos/src/rust/api/memories_api.dart"
-    show selectMemoryCollagePhotos;
+    show MemoryPhotoFraming, selectMemoryCollagePhotos;
 import "package:photos/ui/common/offscreen_widget_tree.dart";
 import "package:photos/ui/home/memories/memory_viewer_constants.dart";
 import "package:photos/ui/viewer/file/thumbnail_widget.dart";
@@ -94,6 +94,26 @@ Widget memoryViewerBottomScrim(double height) => Positioned(
     ),
   ),
 );
+
+Widget framedMemoryPhoto(
+  MemoryPhotoFraming framing,
+  double progress,
+  Widget child,
+) {
+  final MemoryPhotoFraming(:start, :end) = framing;
+  final t = Curves.easeInOut.transform(progress);
+  final scale = ui.lerpDouble(start.scale, end.scale, t)!;
+  return Transform.scale(
+    scale: scale,
+    child: FractionalTranslation(
+      translation: Offset(
+        ui.lerpDouble(start.dx, end.dx, t)! / scale,
+        ui.lerpDouble(start.dy, end.dy, t)! / scale,
+      ),
+      child: child,
+    ),
+  );
+}
 
 class MemoryOpeningTitle extends StatelessWidget {
   const MemoryOpeningTitle({
@@ -249,7 +269,14 @@ class MemoryEndCard extends StatelessWidget {
 }
 
 class MemoryCollage {
-  MemoryCollage(List<Memory> memories, {required this.landscape}) {
+  static const maxPhotos = 9;
+
+  MemoryCollage(
+    List<Memory> memories, {
+    required this.landscape,
+    this.caption,
+    int limit = 5,
+  }) {
     final ids = <EnteFile, int>{};
     final indices = selectMemoryCollagePhotos(
       items: [
@@ -259,27 +286,84 @@ class MemoryCollage {
             file.hasDims ? file.width / file.height : 1.0,
           ),
       ],
+      limit: limit,
     );
     _files = [for (final index in indices) memories[index].file];
   }
 
   final bool landscape;
+  final ({String name, String date, Locale locale})? caption;
   late final List<EnteFile> _files;
+
+  List<EnteFile> get files => _files;
 
   Size get size => landscape ? const Size(480, 320) : const Size(360, 480);
 
   Widget get preview => Builder(
     builder: (context) => Semantics(
+      container: true,
       label: context.strings.memoryCollage,
-      child: SizedBox.expand(
-        child: FittedBox(
-          fit: BoxFit.cover,
-          clipBehavior: Clip.hardEdge,
-          child: SizedBox.fromSize(size: size, child: _card()),
+      child: FittedBox(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(Radii.button),
+          child: SizedBox.fromSize(size: size, child: _poster()),
         ),
       ),
     ),
   );
+
+  Widget _poster({List<ui.Image>? images}) {
+    final card = _card(images: images);
+    final caption = this.caption;
+    if (caption == null) return card;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        card,
+        Positioned(
+          left: Spacing.lg,
+          right: Spacing.lg,
+          bottom: Spacing.md,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (caption.name.isNotEmpty)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Text(
+                      caption.name,
+                      locale: caption.locale,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        fontFamily: "Gochi Hand",
+                        package: TextStyles.fontPackage,
+                        fontSize: 30,
+                        height: 34 / 30,
+                        color: ColorTokens.light.textBase,
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: Spacing.xs),
+              Text(
+                caption.date.toUpperCase(),
+                locale: caption.locale,
+                maxLines: 1,
+                textScaler: TextScaler.noScaling,
+                style: TextStyles.mini.copyWith(
+                  color: ColorTokens.light.textLight,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _card({bool animate = false, List<ui.Image>? images}) {
     final tiles = switch (_files.length) {
@@ -288,6 +372,37 @@ class MemoryCollage {
       2 => [(0, 0, 3, 6), (3, 0, 3, 6)],
       3 => [(0, 0, 4, 6), (4, 0, 2, 3), (4, 3, 2, 3)],
       4 => [(0, 0, 4, 6), (4, 0, 2, 2), (4, 2, 2, 2), (4, 4, 2, 2)],
+      6 => [
+        (0, 0, 4, 4),
+        (4, 0, 2, 2),
+        (4, 2, 2, 2),
+        (0, 4, 2, 2),
+        (2, 4, 2, 2),
+        (4, 4, 2, 2),
+      ],
+      7 => [
+        (0, 0, 3, 2),
+        (0, 2, 2, 2),
+        (2, 2, 2, 2),
+        (4, 2, 2, 2),
+        (3, 0, 3, 2),
+        (0, 4, 3, 2),
+        (3, 4, 3, 2),
+      ],
+      8 => [
+        (0, 0, 3, 2),
+        (0, 2, 2, 2),
+        (2, 2, 2, 2),
+        (4, 2, 2, 2),
+        (0, 4, 2, 2),
+        (2, 4, 2, 2),
+        (4, 4, 2, 2),
+        (3, 0, 3, 2),
+      ],
+      9 => [
+        for (var y = 0; y < 6; y += 2)
+          for (var x = 0; x < 6; x += 2) (x, y, 2, 2),
+      ],
       _ => [
         (0, 0, 4, 4),
         (4, 0, 2, 2),
@@ -297,7 +412,16 @@ class MemoryCollage {
       ],
     };
     return Container(
-      padding: const EdgeInsets.all(Spacing.md),
+      padding: EdgeInsets.fromLTRB(
+        Spacing.md,
+        Spacing.md,
+        Spacing.md,
+        switch (caption) {
+          null => Spacing.md,
+          (name: "", date: _, locale: _) => 40,
+          _ => 78,
+        },
+      ),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
@@ -402,7 +526,7 @@ class MemoryCollage {
         frameRate: 1,
         child: Directionality(
           textDirection: TextDirection.ltr,
-          child: _card(images: images),
+          child: _poster(images: images),
         ),
       );
       await tree.advance();

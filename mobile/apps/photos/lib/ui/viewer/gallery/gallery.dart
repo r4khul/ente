@@ -72,7 +72,6 @@ class Gallery extends StatefulWidget {
   final Widget? header;
   final bool scrollInitialPlaceholder;
   final Widget? footer;
-  final List<EnteFile>? selectionItems;
   final Widget emptyState;
   final String? albumName;
   final bool enableFileGrouping;
@@ -120,7 +119,6 @@ class Gallery extends StatefulWidget {
     this.header,
     this.scrollInitialPlaceholder = false,
     this.footer = const SizedBox(height: 212),
-    this.selectionItems,
     this.addHeaderOrFooterEmptyState = true,
     this.emptyState = const EmptyState(),
     this.albumName = '',
@@ -434,7 +432,7 @@ class GalleryState extends State<Gallery> with WidgetsBindingObserver {
       return;
     }
     final groups = GalleryGroups(
-      allFiles: widget.selectionItems ?? _allGalleryFiles,
+      allFiles: _allGalleryFiles,
       groupType: _groupType,
       sortOrderAsc: _sortOrderAsc,
       widthAvailable: widthAvailable,

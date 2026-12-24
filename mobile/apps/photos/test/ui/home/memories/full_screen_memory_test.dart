@@ -6,8 +6,8 @@ import "dart:typed_data";
 import "package:dio/dio.dart";
 import "package:ente_components/ente_components.dart";
 import "package:ente_strings/ente_strings.dart";
-import "package:flutter/rendering.dart" show RenderParagraph;
 import "package:flutter/services.dart";
+import "package:flutter_easyloading/flutter_easyloading.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:image/image.dart" as img;
 import "package:material_ui/material_ui.dart";
@@ -37,12 +37,14 @@ import "package:photos/src/rust/frb_generated.dart";
 import "package:photos/ui/home/memories/full_screen_memory.dart";
 import "package:photos/ui/home/memories/memory_music_session.dart";
 import "package:photos/ui/home/memories/memory_progress_indicator.dart";
+import "package:photos/ui/home/memories/memory_share_page.dart";
 import "package:photos/ui/home/memories/memory_share_sheet.dart";
 import "package:photos/ui/home/memories/memory_viewer_cards.dart";
 import "package:photos/ui/viewer/file/file_widget.dart";
 import "package:photos/ui/viewer/file/image_zoom/image_zoom_viewer.dart";
 import "package:photos/ui/viewer/file/image_zoom/viewer_jpeg_image.dart";
 import "package:photos/ui/viewer/gallery/component/gallery_file_widget.dart";
+import "package:photos/ui/viewer/gallery/state/gallery_boundaries_provider.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
 void main() {
@@ -466,168 +468,283 @@ void main() {
   MemoryProgressIndicator steps(WidgetTester tester) => tester
       .widget<MemoryProgressIndicator>(find.byType(MemoryProgressIndicator));
 
-  testWidgets("the poster shares alone or with selected originals", (
+  const otherTrack = MemoryMusicTrack(
+    id: "other",
+    url: "https://example.com/other.mp3",
+    title: "Sunday",
+    artist: "Vishnu",
+  );
+
+  Future<List<(List<Memory>, MemoryMusicTrack?)>> openSharePage(
+    WidgetTester tester,
+    List<Memory> memories, {
+    String title = "California",
+  }) async {
+    final videos = <(List<Memory>, MemoryMusicTrack?)>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkThemeData,
+        builder: EasyLoading.init(),
+        localizationsDelegates: StringsLocalizations.localizationsDelegates,
+        supportedLocales: StringsLocalizations.supportedLocales,
+        home: MemorySharePage(
+          title: title,
+          memories: memories,
+          initialIndex: 0,
+          canShareLink: true,
+          tracks: const [track, otherTrack],
+          initialTrack: track,
+          planFraming: (context, _) {
+            expect(
+              MediaQuery.viewPaddingOf(context).top,
+              tester.view.viewPadding.top / tester.view.devicePixelRatio,
+            );
+            return _RustApi.still;
+          },
+          onShareLink: (_, _) async {},
+          onShareVideo: (_, memories, track) async =>
+              videos.add((memories, track)),
+          createMusicPlayer: () => player,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return videos;
+  }
+
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+  }
+
+  List<Memory> manyMemories(int count) => [
+    for (var i = 0; i < count; i++)
+      Memory(
+        laterPhoto()
+          ..generatedID = 10 + i
+          ..localID = "photo-$i",
+        -1,
+      ),
+  ];
+
+  testWidgets("a shared video uses the song and photos picked for it", (
     tester,
   ) async {
     tester.view.physicalSize =
         const Size(390, 844) * tester.view.devicePixelRatio;
     addTearDown(tester.view.resetPhysicalSize);
-    await openMemory(tester, isActive: false);
-    final viewer = find.byType(FullScreenMemory);
-    await tester.runAsync(
-      () => precacheImage(MemoryImage(imageBytes), tester.element(viewer)),
-    );
     final memories = [Memory(file, -1), Memory(laterPhoto(), -1)];
-    final collage = MemoryCollage(memories, landscape: false);
-    for (final addPhoto in [false, true]) {
-      final result = showMemoryShareSelectionSheet(
-        tester.element(viewer),
-        memories: memories,
-        initialIndex: memories.length,
-        canShareMemoryLink: true,
-        collage: collage,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text("Share 3 items"), findsOneWidget);
-      expect(
-        tester.getCenter(find.text("or share")).dx,
-        closeTo(
-          tester
-              .getCenter(
-                find.widgetWithText(ButtonComponent, "Share private link"),
-              )
-              .dx,
-          0.5,
-        ),
-      );
-      final tiles = find.byType(GalleryFileWidget);
-      await tester.tap(tiles.at(0));
-      await tester.tap(tiles.at(1));
-      await tester.pumpAndSettle();
-      expect(find.text("Share 1 item"), findsOneWidget);
-      for (final label in ["Share private link", "Video"]) {
-        final button = find.widgetWithText(ButtonComponent, label);
-        expect(tester.widget<ButtonComponent>(button).isDisabled, isTrue);
-      }
-      if (addPhoto) {
-        await tester.tap(tiles.last);
-        await tester.pumpAndSettle();
-        final originals = find.widgetWithText(ButtonComponent, "Originals");
-        expect(tester.widget<ButtonComponent>(originals).isDisabled, isTrue);
-        final drag = await tester.startGesture(tester.getCenter(tiles.last));
-        await tester.pump(const Duration(milliseconds: 600));
-        await drag.moveBy(const Offset(-8, 0));
-        await tester.pump();
-        await drag.moveTo(tester.getCenter(tiles.at(1)));
-        await drag.up();
-        await tester.pumpAndSettle();
-      }
-      await tester.tap(find.text(addPhoto ? "Share 2 items" : "Share 1 item"));
-      await tester.pumpAndSettle();
-      final selection = (await result)!;
-      expect(selection.action, MemoryShareSheetAction.shareItems);
-      expect(selection.selectedMemories, [if (addPhoto) memories.last]);
-      expect(selection.collage, same(collage));
+    final videos = await openSharePage(tester, memories);
+    expect(player.playing, isFalse);
+    await tester.tap(find.text("2 selected"));
+    await tester.pumpAndSettle();
+    for (final label in ["Share originals", "Share private link"]) {
+      final button = find.widgetWithText(ButtonComponent, label);
+      expect(tester.widget<ButtonComponent>(button).isDisabled, isTrue);
     }
+
+    await tester.tap(find.text("Video"));
+    await settle(tester);
+    expect(player.playing, isTrue);
+    await tester.tap(find.text("Edit"));
+    await settle(tester);
+    await tester.tap(find.text("Sunday"));
+    await tester.tap(find.byType(GalleryFileWidget).first);
+    await settle(tester);
+    expect(player.loads, 2);
+    await tester.tap(find.byTooltip("Back"));
+    await settle(tester);
+    expect(find.text("2 photos"), findsOneWidget);
+
+    await tester.tap(find.text("Edit"));
+    await settle(tester);
+    await tester.tap(find.text("Sunday"));
+    await tester.tap(find.byType(GalleryFileWidget).first);
+    await settle(tester);
+    await tester.tap(find.text("Done"));
+    await settle(tester);
+    expect(find.text("1 photo · Song by Vishnu"), findsOneWidget);
+    await tester.tap(find.text("Share video"));
+    await settle(tester);
+    expect(videos.single.$1, [memories.last]);
+    expect(videos.single.$2, otherTrack);
+
+    await tester.tap(find.text("Collage"));
+    await settle(tester);
+    expect(player.playing, isFalse);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 20));
   });
 
-  testWidgets("share actions start with all items selected", (tester) async {
-    tester.view.physicalSize =
-        const Size(812, 375) * tester.view.devicePixelRatio;
-    addTearDown(tester.view.resetPhysicalSize);
-    await openMemory(tester, isActive: false);
-    final viewer = find.byType(FullScreenMemory);
-    final memories = [Memory(file, -1), Memory(laterPhoto(), -1)];
-    final collage = MemoryCollage(memories, landscape: true);
-
-    for (final (label, action) in [
-      ("Share private link", MemoryShareSheetAction.shareMemory),
-      ("Share 2 items", MemoryShareSheetAction.shareItems),
-      ("Video", MemoryShareSheetAction.shareVideo),
-    ]) {
-      final result = showMemoryShareSelectionSheet(
-        tester.element(viewer),
-        memories: memories,
-        initialIndex: 0,
-        canShareMemoryLink: true,
-        collage: collage,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text("3 selected"), findsOneWidget);
-      await tester.tap(find.byType(GalleryFileWidget).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ButtonComponent, label));
-      await tester.pumpAndSettle();
-
-      final selection = (await result)!;
-      expect(selection.action, action);
-      expect(selection.selectedMemories, [memories.last]);
-      expect(
-        selection.collage,
-        action == MemoryShareSheetAction.shareItems ? same(collage) : isNull,
-      );
-    }
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(milliseconds: 20));
-  });
-
-  testWidgets("share options keep their full labels at large text sizes", (
+  testWidgets("a shared video drops its song only when no music is picked", (
     tester,
   ) async {
     tester.view.physicalSize =
-        const Size(320, 568) * tester.view.devicePixelRatio;
-    tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+        const Size(390, 844) * tester.view.devicePixelRatio;
     addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await openMemory(tester, isActive: false);
-    final viewer = find.byType(FullScreenMemory);
-    final result = showMemoryShareSelectionSheet(
-      tester.element(viewer),
-      memories: [Memory(file, -1)],
-      initialIndex: 0,
-      canShareMemoryLink: false,
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    final originals = find.widgetWithText(ButtonComponent, "Originals");
-    final actions = find.ancestor(
-      of: originals,
-      matching: find.byType(SingleChildScrollView),
-    );
-    final visibleActions = tester.getRect(actions).inflate(0.5);
-    for (final label in ["Originals", "Video"]) {
-      final text = find.text(label);
-      final paragraph = tester.renderObject<RenderParagraph>(text);
-      for (final (index, alignment) in [(0, 0.0), (label.length - 1, 1.0)]) {
-        await Scrollable.ensureVisible(
-          tester.element(text),
-          alignment: alignment,
-        );
-        await tester.pump();
-        final glyph = paragraph
-            .getBoxesForSelection(
-              TextSelection(baseOffset: index, extentOffset: index + 1),
-            )
-            .single
-            .toRect()
-            .shift(paragraph.localToGlobal(Offset.zero));
-        expect(visibleActions.contains(glyph.topLeft), isTrue);
-        expect(visibleActions.contains(glyph.bottomRight), isTrue);
-      }
-    }
-    await Scrollable.ensureVisible(tester.element(originals), alignment: 0.5);
-    await tester.pump();
-    expect(originals.hitTestable(), findsOneWidget);
-    await tester.tap(originals);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(originals, findsNothing);
-    expect((await result)!.action, MemoryShareSheetAction.shareItems);
+    final videos = await openSharePage(tester, manyMemories(2));
+    await tester.tap(find.text("Video"));
+    await settle(tester);
+    await tester.tap(find.byType(MemoryAudioMuteButton));
+    await settle(tester);
+    expect(player.playing, isFalse);
+    await tester.tap(find.text("Share video"));
+    await settle(tester);
+    expect(videos.last.$2, track);
 
+    await tester.tap(find.text("Edit"));
+    await settle(tester);
+    await tester.drag(find.text("Sunday"), const Offset(-400, 0));
+    await settle(tester);
+    await tester.tap(find.text("No music"));
+    await settle(tester);
+    await tester.tap(find.text("Done"));
+    await settle(tester);
+    await tester.tap(find.text("Share video"));
+    await settle(tester);
+    expect(videos.last.$2, isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 20));
+  });
+
+  testWidgets("sharing starts on the memory's song unless it is muted", (
+    tester,
+  ) async {
+    player.loadCompleted = Completer<void>().future;
+    await openMemory(tester);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(music.activeTrack, isNull);
+    for (final expected in [track, null]) {
+      await tester.tap(find.byTooltip("Share"));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<MemorySharePage>(find.byType(MemorySharePage))
+            .initialTrack,
+        expected,
+      );
+      await tester.tap(find.byTooltip("Close"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(MemoryAudioMuteButton));
+      await tester.pump();
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 20));
+  });
+
+  testWidgets("a collage takes a name and up to nine photos", (tester) async {
+    tester.view.physicalSize =
+        const Size(390, 1400) * tester.view.devicePixelRatio;
+    addTearDown(tester.view.resetPhysicalSize);
+    await openSharePage(tester, manyMemories(10));
+    await tester.tap(find.text("Collage"));
+    await tester.pumpAndSettle();
+    expect(find.text("5 photos"), findsOneWidget);
+
+    await tester.tap(find.text("Edit"));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), "");
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), "Road trip");
+    for (var count = 5; count < 9; count++) {
+      await tester.tap(find.byTooltip("Add a photo"));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text("9 photos"), findsOneWidget);
+    await tester.tap(find.byType(GalleryFileWidget).at(8));
+    await tester.pumpAndSettle();
+    expect(find.text("A collage fits up to 9 photos"), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text("9 photos"), findsOneWidget);
+    final collage = tester
+        .widget<MemoryShareGrid>(find.byType(MemoryShareGrid))
+        .selectedFiles;
+    final picked = collage.files.toSet();
+    final tile = find.byType(GalleryFileWidget);
+    collage.selectAll({
+      tester.widget<GalleryFileWidget>(tile.at(8)).file,
+      tester.widget<GalleryFileWidget>(tile.first).file,
+    });
+    expect(collage.files, picked);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(GalleryFileWidget).first);
+    await tester.pumpAndSettle();
+    expect(find.text("8 photos"), findsOneWidget);
+
+    await tester.tap(find.text("Done"));
+    await tester.pumpAndSettle();
+    expect(find.text("Road trip"), findsNWidgets(2));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 20));
+  });
+
+  testWidgets("a long memory title can be edited without losing its end", (
+    tester,
+  ) async {
+    const title = "Wish Grandma Rose a very happy birthday";
+    await openSharePage(tester, manyMemories(2), title: title);
+    await tester.tap(find.text("Collage"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Edit"));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), title.substring(5));
+    await tester.enterText(find.byType(TextField), title);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      title,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 20));
+  });
+
+  testWidgets("the share page fits every screen and text size", (tester) async {
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.viewPadding = tester.view.padding = FakeViewPadding(
+      top: 47 * tester.view.devicePixelRatio,
+      bottom: 34 * tester.view.devicePixelRatio,
+    );
+    for (final (size, scale) in [
+      (const Size(320, 568), 3.1),
+      (const Size(812, 375), 1.0),
+      (const Size(812, 375), 2.0),
+      (const Size(1024, 768), 1.0),
+    ]) {
+      tester.view.physicalSize = size * tester.view.devicePixelRatio;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await openSharePage(tester, manyMemories(10));
+      expect(find.text("Share originals").hitTestable(), findsOneWidget);
+      for (final tab in ["Video", "Collage"]) {
+        await tester.tap(find.text(tab));
+        await settle(tester);
+        await tester.tap(find.text("Edit"));
+        await settle(tester);
+        expect(
+          find.byType(GalleryFileWidget, skipOffstage: false),
+          findsWidgets,
+          reason: "$tab at $size x $scale",
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        final grid = find.byType(MemoryShareGrid);
+        expect(
+          GalleryBoundariesProvider.of(
+            tester.element(grid),
+          )!.topBoundaryNotifier.value,
+          tester.getTopLeft(grid).dy,
+          reason: "$tab at $size x $scale",
+        );
+        await tester.tap(find.text("Done"));
+        await settle(tester);
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 20));
+    }
   });
 
   testWidgets("the public share sheet retains its original actions", (
@@ -718,13 +835,13 @@ void main() {
 
     await tester.tap(find.byTooltip("Share"));
     await tester.pumpAndSettle();
-    expect(find.text("Share 2 items"), findsOneWidget);
+    expect(find.byType(MemorySharePage), findsOneWidget);
+    expect(find.text("1 selected"), findsOneWidget);
     expect(player.playing, isFalse);
-    final paused = progress(tester);
     await tester.pump(const Duration(seconds: 6));
-    expect(progress(tester), paused);
-    Navigator.of(tester.element(find.byType(FullScreenMemory))).pop();
+    await tester.tap(find.byTooltip("Close"));
     await tester.pumpAndSettle();
+    expect(find.byType(MemorySharePage), findsNothing);
     expect(player.playing, isTrue);
     expect(progress(tester), 1);
     expect(find.byType(MemoryEndCard), findsOneWidget);
@@ -926,7 +1043,13 @@ class _RustApi extends Fake implements EntePhotosRustApi {
   @override
   Uint32List crateApiMemoriesApiSelectMemoryCollagePhotos({
     required List<(int, double)> items,
-  }) => Uint32List.fromList([items.length - 1, if (items.length > 1) 0]);
+    required int limit,
+  }) => Uint32List.fromList(
+    [
+      items.length - 1,
+      for (var i = 0; i < items.length - 1; i++) i,
+    ].take(limit).toList(),
+  );
 
   @override
   double crateApiMemoriesApiMemoryVideoScale({
