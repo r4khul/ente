@@ -1,12 +1,17 @@
+import "dart:async";
+
 import "package:ente_base/models/accounts.dart";
 import "package:ente_components/ente_components.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
 import "package:flutter_test/flutter_test.dart";
+import "package:photos/app_mode.dart";
 import "package:photos/ente_theme_data.dart";
+import "package:photos/service_locator.dart";
 import "package:photos/ui/account/email_entry_page.dart";
 import "package:photos/ui/account/login_page.dart";
 import "package:photos/ui/account/ott_verification_page.dart";
+import "package:photos/ui/account/password_entry_page.dart";
 import "package:photos/ui/account/recovery_page.dart";
 import "package:photos/ui/components/base_bottom_sheet.dart";
 
@@ -134,7 +139,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets("sign-up enables submission only once the form is valid", (
+  testWidgets("sign-up asks only for an email before sending the code", (
     tester,
   ) async {
     tester.view.physicalSize = const Size(375, 831);
@@ -144,24 +149,76 @@ void main() {
       app(const EmailEntryPage(showReferralSourceField: false)),
     );
     await settle(tester);
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), "new@example.com");
-    await tester.enterText(fields.at(1), "correct horse battery staple");
-    await tester.enterText(fields.at(2), "correct horse battery staple");
-    await settle(tester, 15);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(CheckboxComponent), findsNothing);
     final button = find.byKey(const ValueKey("createAccountButton"));
+
+    await tester.enterText(find.byType(TextField), "bad@");
+    await settle(tester);
     expect(tester.widget<ButtonComponent>(button).isDisabled, isTrue);
 
-    await tester.ensureVisible(find.byType(CheckboxComponent));
-    await tester.tap(find.byType(CheckboxComponent));
+    await tester.enterText(find.byType(TextField), "new@example.com");
     await settle(tester);
     expect(tester.widget<ButtonComponent>(button).isDisabled, isFalse);
 
-    await tester.enterText(fields.at(2), "different");
+    client.requests.clear();
+    await tester.tap(button);
+    await settle(tester, 20);
+    expect(client.requests, [
+      {"email": "new@example.com", "purpose": "signup", "mobile": false},
+    ]);
+    expect(find.byType(OTTVerificationPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("set password enables submission once passwords match", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(375, 831);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      app(const PasswordEntryPage(mode: PasswordEntryMode.set)),
+    );
+    await settle(tester);
+    final fields = find.byType(TextField);
+    final button = find.byKey(const ValueKey("setPasswordButton"));
+    await tester.enterText(fields.at(0), "correct horse battery staple");
+    await tester.enterText(fields.at(1), "different");
     await settle(tester, 15);
-    final context = tester.element(find.byType(EmailEntryPage));
+    final context = tester.element(find.byType(PasswordEntryPage));
     expect(find.text(context.strings.passwordsDontMatch), findsOneWidget);
     expect(tester.widget<ButtonComponent>(button).isDisabled, isTrue);
+
+    await tester.enterText(fields.at(1), "correct horse battery staple");
+    await settle(tester, 15);
+    expect(find.text(context.strings.passwordsMatch), findsOneWidget);
+    expect(tester.widget<ButtonComponent>(button).isDisabled, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("leaving an unfinished offline sign-up restores the gallery", (
+    tester,
+  ) async {
+    await localSettings.setAppMode(AppMode.enteGallery);
+    await tester.pumpWidget(app(const SizedBox()));
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) => const PasswordEntryPage(
+            mode: PasswordEntryMode.set,
+            returnToLocalGalleryOnExit: true,
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+
+    await tester.tap(find.byTooltip("Back"));
+    await settle(tester);
+    expect(find.byType(PasswordEntryPage), findsNothing);
+    expect(localSettings.isLocalGalleryMode, isTrue);
     expect(tester.takeException(), isNull);
   });
 }

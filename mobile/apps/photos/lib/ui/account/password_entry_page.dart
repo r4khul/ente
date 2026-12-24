@@ -7,10 +7,13 @@ import "package:ente_strings/ente_strings.dart";
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import 'package:password_strength/password_strength.dart';
+import 'package:photos/app_mode.dart';
 import 'package:photos/core/configuration.dart';
 import 'package:photos/core/event_bus.dart';
 import 'package:photos/events/account_configured_event.dart';
+import 'package:photos/events/app_mode_changed_event.dart';
 import 'package:photos/events/subscription_purchased_event.dart';
+import "package:photos/service_locator.dart";
 import 'package:photos/services/account/user_service.dart';
 import "package:photos/ui/account/onboarding_page_scaffold.dart";
 import 'package:photos/ui/account/recovery_key_page.dart';
@@ -27,7 +30,13 @@ enum PasswordEntryMode { set, update, reset }
 class PasswordEntryPage extends StatefulWidget {
   final PasswordEntryMode mode;
 
-  const PasswordEntryPage({required this.mode, super.key});
+  const PasswordEntryPage({
+    required this.mode,
+    this.returnToLocalGalleryOnExit = false,
+    super.key,
+  });
+
+  final bool returnToLocalGalleryOnExit;
 
   @override
   State<PasswordEntryPage> createState() => _PasswordEntryPageState();
@@ -40,7 +49,6 @@ class _PasswordEntryPageState extends State<PasswordEntryPage> {
   final _logger = Logger((_PasswordEntryPageState).toString());
   final _passwordController1 = TextEditingController();
   final _passwordController2 = TextEditingController();
-  String? _volatilePassword;
   String _passwordInInputBox = '';
   String _passwordInInputConfirmationBox = '';
   double _passwordStrength = 0.0;
@@ -51,18 +59,6 @@ class _PasswordEntryPageState extends State<PasswordEntryPage> {
   bool _showConfirmPasswordValidation = false;
   Timer? _passwordStrengthTimer;
   Timer? _confirmPasswordTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _volatilePassword = Configuration.instance.getVolatilePassword();
-    if (_volatilePassword != null) {
-      Future.delayed(
-        Duration.zero,
-        () => _showRecoveryCodeDialog(_volatilePassword!),
-      );
-    }
-  }
 
   @override
   void dispose() {
@@ -82,17 +78,29 @@ class _PasswordEntryPageState extends State<PasswordEntryPage> {
       title = context.strings.changePasswordTitle;
     } else if (widget.mode == PasswordEntryMode.reset) {
       title = context.strings.resetPasswordTitle;
-    } else if (_volatilePassword != null) {
-      title = context.strings.recoveryKey;
     }
 
     final isFormValid = _passwordsMatch && _isPasswordValid;
 
-    if (_volatilePassword != null) {
-      return OnboardingPageScaffold(
-        title: title,
-        illustration: OnboardingIllustration.recoveryKey,
-        body: const SizedBox.shrink(),
+    if (widget.mode == PasswordEntryMode.set) {
+      return PopScope(
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) unawaited(_returnToLocalGalleryIfUnfinished());
+        },
+        child: OnboardingPageScaffold(
+          title: title,
+          illustration: OnboardingIllustration.password,
+          body: AutofillGroup(child: _getForm()),
+          actions: [
+            ButtonComponent(
+              key: const ValueKey("setPasswordButton"),
+              label: title,
+              shouldShowSuccessState: false,
+              isDisabled: !isFormValid,
+              onTap: isFormValid ? _submitPassword : null,
+            ),
+          ],
+        ),
       );
     }
 
@@ -122,6 +130,15 @@ class _PasswordEntryPageState extends State<PasswordEntryPage> {
     );
   }
 
+  Future<void> _returnToLocalGalleryIfUnfinished() async {
+    if (!widget.returnToLocalGalleryOnExit ||
+        Configuration.instance.hasConfiguredAccount()) {
+      return;
+    }
+    await localSettings.setAppMode(AppMode.localGallery);
+    Bus.instance.fire(AppModeChangedEvent());
+  }
+
   Future<void> _submitPassword() async {
     if (!_passwordsMatch || !_isPasswordValid) {
       return;
@@ -136,6 +153,32 @@ class _PasswordEntryPageState extends State<PasswordEntryPage> {
   }
 
   Widget _getBody({required String title, required bool isFormValid}) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        child: AutofillGroup(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 16),
+                _getForm(),
+                const SizedBox(height: 24),
+                ButtonComponent(
+                  label: title,
+                  isDisabled: !isFormValid,
+                  onTap: isFormValid ? _submitPassword : null,
+                ),
+                const SizedBox(height: 40),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _getForm() {
     final colors = context.componentColors;
     final email = Configuration.instance.getEmail();
 
@@ -172,151 +215,127 @@ class _PasswordEntryPageState extends State<PasswordEntryPage> {
       }
     }
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        child: AutofillGroup(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 16),
-                Text(
-                  widget.mode == PasswordEntryMode.set
-                      ? context.strings.enterPasswordToEncrypt
-                      : context.strings.enterNewPasswordToEncrypt,
-                  style: TextStyles.body.copyWith(color: colors.textLight),
-                ),
-                const SizedBox(height: 8),
-                StyledText(
-                  text: context.strings.passwordWarning,
-                  style: TextStyles.body.copyWith(color: colors.textLight),
-                  tags: {
-                    'underline': StyledTextTag(
-                      style: TextStyles.body.copyWith(
-                        color: colors.textLight,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  },
-                ),
-                const SizedBox(height: 24),
-                Visibility(
-                  visible: false,
-                  child: TextFormField(
-                    autofillHints: const [AutofillHints.email],
-                    autocorrect: false,
-                    keyboardType: TextInputType.emailAddress,
-                    initialValue: email,
-                    textInputAction: TextInputAction.next,
-                  ),
-                ),
-                TextInputComponent(
-                  label: context.strings.password,
-                  hintText: context.strings.password,
-                  controller: _passwordController1,
-                  isPasswordInput: true,
-                  isRequired: true,
-                  autocorrect: false,
-                  autofillHints: const [AutofillHints.newPassword],
-                  message: passwordMessage,
-                  messageType: passwordMessageType,
-                  onChanged: (password) {
-                    _passwordStrengthTimer?.cancel();
-                    setState(() {
-                      _passwordInInputBox = password;
-                      _passwordStrength = estimatePasswordStrength(password);
-                      _isPasswordValid =
-                          _passwordStrength >= kMildPasswordStrengthThreshold;
-                      _passwordsMatch =
-                          _passwordInInputBox ==
-                          _passwordInInputConfirmationBox;
-                      _showPasswordStrength = false;
-                    });
-                    _passwordStrengthTimer = Timer(
-                      const Duration(seconds: 1),
-                      () {
-                        if (mounted) {
-                          setState(() {
-                            _showPasswordStrength = true;
-                          });
-                        }
-                      },
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                TextInputComponent(
-                  label: context.strings.confirmPassword,
-                  hintText: context.strings.confirmPassword,
-                  controller: _passwordController2,
-                  isPasswordInput: true,
-                  isRequired: true,
-                  autocorrect: false,
-                  autofillHints: const [],
-                  finishAutofillContextOnEditingComplete: true,
-                  shouldUnfocusOnClearOrSubmit: true,
-                  onSubmit: _passwordsMatch && _isPasswordValid
-                      ? (_) => _submitPassword()
-                      : null,
-                  message: confirmPasswordMessage,
-                  messageType: confirmPasswordMessageType,
-                  onChanged: (cnfPassword) {
-                    _confirmPasswordTimer?.cancel();
-                    setState(() {
-                      _passwordInInputConfirmationBox = cnfPassword;
-                      _showConfirmPasswordValidation = false;
-                      if (_passwordInInputBox.isNotEmpty) {
-                        _passwordsMatch =
-                            _passwordInInputBox ==
-                            _passwordInInputConfirmationBox;
-                      }
-                    });
-                    _confirmPasswordTimer = Timer(
-                      const Duration(seconds: 1),
-                      () {
-                        if (mounted) {
-                          setState(() {
-                            _showConfirmPasswordValidation = true;
-                          });
-                        }
-                      },
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: ButtonComponent(
-                    variant: ButtonComponentVariant.link,
-                    label: context.strings.howItWorks,
-                    size: ButtonComponentSize.small,
-                    onTap: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (BuildContext context) {
-                            return WebPage(
-                              context.strings.howItWorks,
-                              "https://ente.com/architecture",
-                            );
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 24),
-                ButtonComponent(
-                  label: title,
-                  isDisabled: !isFormValid,
-                  onTap: isFormValid ? _submitPassword : null,
-                ),
-                const SizedBox(height: 40),
-              ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          widget.mode == PasswordEntryMode.set
+              ? context.strings.enterPasswordToEncrypt
+              : context.strings.enterNewPasswordToEncrypt,
+          style: TextStyles.body.copyWith(color: colors.textLight),
+        ),
+        const SizedBox(height: 8),
+        StyledText(
+          text: context.strings.passwordWarning,
+          style: TextStyles.body.copyWith(color: colors.textLight),
+          tags: {
+            'underline': StyledTextTag(
+              style: TextStyles.body.copyWith(
+                color: colors.textLight,
+                decoration: TextDecoration.underline,
+              ),
             ),
+          },
+        ),
+        const SizedBox(height: 24),
+        Visibility(
+          visible: false,
+          child: TextFormField(
+            autofillHints: const [AutofillHints.email],
+            autocorrect: false,
+            keyboardType: TextInputType.emailAddress,
+            initialValue: email,
+            textInputAction: TextInputAction.next,
           ),
         ),
-      ),
+        TextInputComponent(
+          label: context.strings.password,
+          hintText: context.strings.password,
+          controller: _passwordController1,
+          isPasswordInput: true,
+          isRequired: true,
+          autocorrect: false,
+          autofillHints: const [AutofillHints.newPassword],
+          message: passwordMessage,
+          messageType: passwordMessageType,
+          onChanged: (password) {
+            _passwordStrengthTimer?.cancel();
+            setState(() {
+              _passwordInInputBox = password;
+              _passwordStrength = estimatePasswordStrength(password);
+              _isPasswordValid =
+                  _passwordStrength >= kMildPasswordStrengthThreshold;
+              _passwordsMatch =
+                  _passwordInInputBox == _passwordInInputConfirmationBox;
+              _showPasswordStrength = false;
+            });
+            _passwordStrengthTimer = Timer(const Duration(seconds: 1), () {
+              if (mounted) {
+                setState(() {
+                  _showPasswordStrength = true;
+                });
+              }
+            });
+          },
+        ),
+        const SizedBox(height: 16),
+        TextInputComponent(
+          label: context.strings.confirmPassword,
+          hintText: context.strings.confirmPassword,
+          controller: _passwordController2,
+          isPasswordInput: true,
+          isRequired: true,
+          autocorrect: false,
+          autofillHints: const [],
+          finishAutofillContextOnEditingComplete: true,
+          shouldUnfocusOnClearOrSubmit: true,
+          onSubmit: _passwordsMatch && _isPasswordValid
+              ? (_) => _submitPassword()
+              : null,
+          message: confirmPasswordMessage,
+          messageType: confirmPasswordMessageType,
+          onChanged: (cnfPassword) {
+            _confirmPasswordTimer?.cancel();
+            setState(() {
+              _passwordInInputConfirmationBox = cnfPassword;
+              _showConfirmPasswordValidation = false;
+              if (_passwordInInputBox.isNotEmpty) {
+                _passwordsMatch =
+                    _passwordInInputBox == _passwordInInputConfirmationBox;
+              }
+            });
+            _confirmPasswordTimer = Timer(const Duration(seconds: 1), () {
+              if (mounted) {
+                setState(() {
+                  _showConfirmPasswordValidation = true;
+                });
+              }
+            });
+          },
+        ),
+        const SizedBox(height: 16),
+        Align(
+          alignment: Alignment.centerRight,
+          child: ButtonComponent(
+            variant: ButtonComponentVariant.link,
+            label: context.strings.howItWorks,
+            size: ButtonComponentSize.small,
+            onTap: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (BuildContext context) {
+                    return WebPage(
+                      context.strings.howItWorks,
+                      "https://ente.com/architecture",
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -381,7 +400,6 @@ class _PasswordEntryPageState extends State<PasswordEntryPage> {
     await dialog.show();
     try {
       final result = await UserService.instance.generateKey(password);
-      Configuration.instance.resetVolatilePassword();
       await dialog.hide();
       Future<void> onDone() async {
         final dialog = createProgressDialog(
@@ -392,7 +410,6 @@ class _PasswordEntryPageState extends State<PasswordEntryPage> {
         try {
           await UserService.instance.setAttributes(result);
           await dialog.hide();
-          Configuration.instance.resetVolatilePassword();
           if (mounted) {
             await Navigator.of(context).pushAndRemoveUntil(
               MaterialPageRoute(

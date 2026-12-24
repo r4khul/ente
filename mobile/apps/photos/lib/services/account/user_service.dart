@@ -433,6 +433,7 @@ class UserService {
         await setTwoFactor(value: true);
         page = TwoFactorAuthenticationPage(twoFASessionID);
       } else {
+        final wasLocalGalleryMode = isLocalGalleryMode;
         await _saveConfiguration(response.toMap());
         if (Configuration.instance.getEncryptedToken() != null) {
           if (isResettingPasswordScreen) {
@@ -441,7 +442,10 @@ class UserService {
             page = const PasswordReentryPage();
           }
         } else {
-          page = const PasswordEntryPage(mode: PasswordEntryMode.set);
+          page = PasswordEntryPage(
+            mode: PasswordEntryMode.set,
+            returnToLocalGalleryOnExit: wasLocalGalleryMode,
+          );
         }
       }
       if (!context.mounted) return;

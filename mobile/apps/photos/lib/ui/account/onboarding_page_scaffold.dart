@@ -11,9 +11,8 @@ import "package:rive/rive.dart" as rive;
 
 enum OnboardingIllustration {
   login("assets/onboarding_login.riv", 0.535, -30.8, 3.9),
-  signUp("assets/onboarding_login.riv", 0.44, -53.9, 3.6),
   email("assets/onboarding_email.riv", 0.533, -25.8, 13.5),
-  password("assets/onboarding_password.riv", 0.5289, -36.2, -2.1),
+  password("assets/onboarding_password.riv", 0.5289, -36.2, 1.4),
   forgotPassword("assets/onboarding_forgot_password.riv", 0.5294, -28.5, -6.1),
   key("assets/onboarding_key.riv", 0.5325, -31, 6.7),
   recoveryKey("assets/onboarding_key.riv", 0.4714, -29.4, -4.6),
