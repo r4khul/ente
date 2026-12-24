@@ -866,7 +866,7 @@ class SearchService {
     if (query.isEmpty) {
       return searchResults;
     }
-    final RegExp pattern = RegExp(query, caseSensitive: false);
+    final RegExp pattern = RegExp(RegExp.escape(query), caseSensitive: false);
     final List<EnteFile> allFiles = await getAllFilesForSearch();
     final List<EnteFile> captionMatch = <EnteFile>[];
     final List<EnteFile> displayNameMatch = <EnteFile>[];
