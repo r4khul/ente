@@ -356,7 +356,18 @@ class FileUploader {
     }
   }
 
-  Future<EnteFile> forceUpload(EnteFile file, int collectionID) {
+  Future<EnteFile> forceUpload(EnteFile file, int collectionID) async {
+    final backupUpload = _queue.inProgressUpload(file.localID!);
+    if (backupUpload != null) {
+      try {
+        return (await backupUpload).copyWith();
+      } catch (e) {
+        _logger.warning(
+          "Backup upload failed for ${file.tag}, uploading directly",
+          e,
+        );
+      }
+    }
     return _uploadArtifactLifecycle.runForceUpload(() async {
       final localID = file.localID!;
       final backupOwner = _queue.backupOwner(localID);

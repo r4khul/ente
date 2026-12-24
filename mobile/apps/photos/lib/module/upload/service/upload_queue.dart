@@ -161,6 +161,14 @@ class UploadQueue {
 
   Object? backupOwner(String localID) => _backupOwners[localID];
 
+  Future<EnteFile>? inProgressUpload(String localID) {
+    final item = _items[localID];
+    if (item == null || item._status != _UploadStatus.inProgress) {
+      return null;
+    }
+    return item.completer.future;
+  }
+
   void markBackupUploading(Object owner, String localID) {
     if (_backupItems[localID]?.status != BackupItemStatus.uploading) {
       _setBackupStatusIfOwned(localID, owner, BackupItemStatus.uploading);

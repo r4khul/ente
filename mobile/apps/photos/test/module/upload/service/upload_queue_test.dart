@@ -343,6 +343,23 @@ void main() {
     expect(queue.backupItems['local-1']!.error, isNull);
   });
 
+  test('only a started upload is exposed as in progress', () async {
+    final queue = UploadQueue((_) {});
+    final file = _file('local-1', FileType.video);
+    final uploadedFile = _file('local-1', FileType.video);
+
+    queue.add(file, 10);
+    expect(queue.inProgressUpload('local-1'), isNull);
+
+    final item = _start(queue)!;
+    final inProgress = queue.inProgressUpload('local-1');
+    expect(inProgress, isNotNull);
+
+    queue.complete(item, uploadedFile);
+    expect(await inProgress, same(uploadedFile));
+    expect(queue.inProgressUpload('local-1'), isNull);
+  });
+
   test('only a reset moves upload progress back', () {
     final queue = UploadQueue((_) {});
     final item = queue.add(_file('local-1'), 1).item;
