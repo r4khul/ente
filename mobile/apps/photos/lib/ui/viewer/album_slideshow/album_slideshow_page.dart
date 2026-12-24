@@ -353,16 +353,26 @@ class _AlbumSlideshowPageState extends State<AlbumSlideshowPage>
     }
   }
 
+  static Widget _crossFadeLayout(
+    Widget? currentChild,
+    List<Widget> previousChildren,
+  ) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ...{for (final child in previousChildren) child.key: child}.values,
+        ?currentChild,
+      ],
+    );
+  }
+
   Widget _buildBackground() {
     return IgnorePointer(
       child: AnimatedSwitcher(
         duration: _backgroundCrossFadeDuration,
         switchInCurve: Curves.easeOutExpo,
         switchOutCurve: Curves.easeInExpo,
-        layoutBuilder: (currentChild, previousChildren) => Stack(
-          fit: StackFit.expand,
-          children: [...previousChildren, ?currentChild],
-        ),
+        layoutBuilder: _crossFadeLayout,
         child: _useBlurredBackground
             ? ImageFiltered(
                 key: ValueKey("album-slideshow-blur-${_currentFile.tag}"),
@@ -394,10 +404,7 @@ class _AlbumSlideshowPageState extends State<AlbumSlideshowPage>
               : _manualCrossFadeDuration,
           switchInCurve: Curves.easeOut,
           switchOutCurve: Curves.easeIn,
-          layoutBuilder: (currentChild, previousChildren) => Stack(
-            fit: StackFit.expand,
-            children: [...previousChildren, ?currentChild],
-          ),
+          layoutBuilder: _crossFadeLayout,
           child: SizedBox.expand(
             key: ValueKey("album-slideshow-${file.tag}"),
             child: FileWidget(

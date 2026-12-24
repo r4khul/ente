@@ -290,4 +290,21 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });
+
+  testWidgets("album slideshow survives quick taps between two photos", (
+    tester,
+  ) async {
+    await openPage(
+      tester,
+      AlbumSlideshowPage(files: files.take(2).toList(), title: "Album"),
+    );
+    await tester.pump();
+    for (var tap = 0; tap < 3; tap++) {
+      await tester.tapAt(const Offset(310, 250));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
 }

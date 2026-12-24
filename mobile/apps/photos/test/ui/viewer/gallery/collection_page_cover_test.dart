@@ -69,6 +69,7 @@ import "package:photos/ui/components/bottom_action_bar/selection_action_sheet.da
 import "package:photos/ui/picker/external_media_picker_page.dart";
 import "package:photos/ui/viewer/actions/album_selection_overlay_bar.dart";
 import "package:photos/ui/viewer/actions/file_selection_overlay_bar.dart";
+import "package:photos/ui/viewer/album_slideshow/album_slideshow_page.dart";
 import "package:photos/ui/viewer/file/thumbnail_widget.dart";
 import "package:photos/ui/viewer/gallery/collection_page.dart";
 import "package:photos/ui/viewer/gallery/component/album_cover_app_bar.dart";
@@ -1171,6 +1172,51 @@ void main() {
     },
   );
 
+  testWidgets("plays selected photos in gallery order", (tester) async {
+    final files = [_file(1), _file(3), _file(2)];
+    final video = _file(4)..fileType = FileType.video;
+    final observer = _SlideshowObserver();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightThemeData,
+        localizationsDelegates: StringsLocalizations.localizationsDelegates,
+        supportedLocales: StringsLocalizations.supportedLocales,
+        navigatorObservers: [observer],
+        home: MagicResultScreen(
+          [...files, video],
+          name: "Discovery",
+          heroTag: "discovery",
+          magicFilter: MagicFilter(filterName: "Discovery", occurrence: 3),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final selected = tester
+        .widget<FileSelectionOverlayBar>(find.byType(FileSelectionOverlayBar))
+        .selectedFiles;
+    selected.toggleSelection(video);
+    await tester.pumpAndSettle();
+    expect(find.text("Slideshow"), findsNothing);
+    selected
+      ..toggleSelection(files[2])
+      ..toggleSelection(files[0]);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(DraggableScrollableSheet),
+        matching: find.bySemanticsLabel("More"),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text("Slideshow"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Slideshow"));
+    await tester.pumpAndSettle();
+    expect(observer.page?.files, [files[0], files[2]]);
+    expect(selected.files, isEmpty);
+    await _disposeAlbum(tester);
+  });
+
   testWidgets("album selection controls align and fill the bottom safe area", (
     tester,
   ) async {
@@ -1747,6 +1793,24 @@ Future<void> _expectEditorCover(WidgetTester tester, EnteFile file) async {
 Future<void> _disposeAlbum(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump(const Duration(seconds: 1));
+}
+
+class _SlideshowObserver extends NavigatorObserver {
+  AlbumSlideshowPage? page;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is! PageRouteBuilder) return;
+    final widget = route.pageBuilder(
+      navigator!.context,
+      const AlwaysStoppedAnimation(1),
+      const AlwaysStoppedAnimation(0),
+    );
+    if (widget is AlbumSlideshowPage) {
+      page = widget;
+      scheduleMicrotask(() => navigator!.removeRoute(route));
+    }
+  }
 }
 
 class _CountingFile extends EnteFile {

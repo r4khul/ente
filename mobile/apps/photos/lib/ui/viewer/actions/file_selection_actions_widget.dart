@@ -49,8 +49,10 @@ import 'package:photos/ui/notification/toast.dart';
 import "package:photos/ui/sharing/share_options_sheet.dart";
 import "package:photos/ui/tools/collage/collage_creator_page.dart";
 import "package:photos/ui/viewer/actions/suggest_delete_sheet.dart";
+import "package:photos/ui/viewer/album_slideshow/album_slideshow.dart";
 import "package:photos/ui/viewer/date/edit_date_sheet.dart";
 import "package:photos/ui/viewer/file/detail_page.dart";
+import "package:photos/ui/viewer/gallery/state/gallery_files_inherited_widget.dart";
 import "package:photos/ui/viewer/location/update_location_data_widget.dart";
 import "package:photos/ui/viewer/people/add_files_to_person_page.dart";
 import 'package:photos/utils/delete_file_util.dart';
@@ -464,6 +466,18 @@ class _FileSelectionActionsWidgetState
             labelText: context.strings.createCollage,
             onTap: _onCreateCollageClicked,
             shouldShow: showCollageOption,
+          ),
+        );
+        items.add(
+          SelectionSheetAction(
+            hugeIcon: HugeIcons.strokeRoundedPresentation03,
+            labelText: context.strings.slideshow,
+            onTap: _onSlideshowClicked,
+            shouldShow: widget.selectedFiles.files.any(
+              (file) =>
+                  file.fileType == FileType.image ||
+                  file.fileType == FileType.livePhoto,
+            ),
           ),
         );
       }
@@ -981,6 +995,22 @@ class _FileSelectionActionsWidgetState
       CollageCreatorPage(widget.selectedFiles.files.toList()),
     );
     if (result != null && result) {
+      widget.selectedFiles.clearAll();
+    }
+  }
+
+  Future<void> _onSlideshowClicked() async {
+    final selected = widget.selectedFiles.files;
+    final galleryFiles =
+        GalleryFilesState.maybeOf(context)?.galleryFilesOrNull ?? const [];
+    final inGalleryOrder = galleryFiles.where(selected.contains).toSet();
+    final opened = await showAlbumSlideshow(
+      context,
+      files: [...inGalleryOrder, ...selected.difference(inGalleryOrder)],
+      title: context.strings.slideshow,
+      includeBackupExcludedFiles: true,
+    );
+    if (opened && mounted) {
       widget.selectedFiles.clearAll();
     }
   }
