@@ -29,6 +29,7 @@ import "package:photos/src/rust/api/image_processing_api.dart" as rust_image;
 import "package:photos/states/detail_page_state.dart";
 import "package:photos/ui/actions/file/file_actions.dart";
 import "package:photos/ui/viewer/file/file_viewer_image_page_readiness.dart";
+import "package:photos/ui/viewer/file/hdr_image_overlay.dart";
 import "package:photos/ui/viewer/file/image_zoom/image_zoom_viewer.dart";
 import "package:photos/ui/viewer/file/image_zoom/viewer_jpeg_image.dart";
 import 'package:photos/ui/viewer/file/thumbnail_widget.dart';
@@ -91,6 +92,12 @@ class _ZoomableImageState extends State<ZoomableImage> {
   bool _loadedLargeThumbnail = false;
   bool _loadingFinalImage = false;
   bool _loadedFinalImage = false;
+  File? _finalFile;
+  late final bool _canShowHdr =
+      Platform.isIOS &&
+      !widget.shouldCover &&
+      flagService.internalUser &&
+      InheritedDetailPageState.maybeOf(context) != null;
   bool _finalImageDecryptionFailed = false;
   // Downloads cannot be cancelled. Defer a retry until the current attempt
   // fails.
@@ -303,6 +310,13 @@ class _ZoomableImageState extends State<ZoomableImage> {
       useHeroImageAsPlaceholder: !_showingThumbnailFallback,
       onInteractionLockChanged: _onInteractionLockChanged,
       onImageFrameReady: () => _imageFrameReady.value = true,
+      overlay: _canShowHdr
+          ? HdrImageOverlay(
+              photo: _photo,
+              file: _finalFile,
+              zoomController: _imageZoomController,
+            )
+          : null,
       loadingBuilder: (context, event) {
         if (_showingThumbnailFallback) {
           return ThumbnailWidget(
@@ -744,6 +758,7 @@ class _ZoomableImageState extends State<ZoomableImage> {
     setState(() {
       _imageProvider = imageProvider;
       _loadedFinalImage = true;
+      _finalFile = file;
       _logger.info("Final image loaded");
     });
     _notifyReadyOnce();

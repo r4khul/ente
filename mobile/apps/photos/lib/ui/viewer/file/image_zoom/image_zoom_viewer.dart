@@ -116,6 +116,7 @@ class ImageZoomViewer extends StatefulWidget {
   final ValueChanged<bool>? onInteractionLockChanged;
   final VoidCallback? onImageFrameReady;
   final Duration animationDuration;
+  final Widget? overlay;
 
   const ImageZoomViewer({
     super.key,
@@ -137,6 +138,7 @@ class ImageZoomViewer extends StatefulWidget {
     this.onInteractionLockChanged,
     this.onImageFrameReady,
     this.animationDuration = const Duration(milliseconds: 220),
+    this.overlay,
   }) : assert(initialFit == BoxFit.contain || initialFit == BoxFit.cover),
        assert(maxScaleOverCover > 0);
 
@@ -829,11 +831,27 @@ class _ImageZoomViewerState extends State<ImageZoomViewer>
           ),
         );
 
+        final overlay = widget.overlay;
         return DecoratedBox(
           decoration:
               widget.backgroundDecoration ??
               const BoxDecoration(color: Colors.black),
-          child: content,
+          child: overlay == null
+              ? content
+              : Stack(
+                  fit: StackFit.passthrough,
+                  children: [
+                    content,
+                    Positioned.fill(
+                      child: Center(
+                        child: SizedBox.fromSize(
+                          size: fittedSize,
+                          child: overlay,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
         );
       },
     );
