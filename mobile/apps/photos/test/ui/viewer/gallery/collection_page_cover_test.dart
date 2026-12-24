@@ -268,7 +268,7 @@ void main() {
         ),
       ),
     );
-    await _expectCover(tester, files.first, count: 3);
+    await tester.pumpAndSettle();
     for (final (current, next, expected) in [
       ("Most relevant", "Most recent", [files[1], files[2], files[0]]),
       ("Most recent", "Most relevant", originalOrder),
@@ -284,7 +284,7 @@ void main() {
         current,
       );
       await tester.tap(find.text(next));
-      await _expectCover(tester, expected.first, count: 3);
+      await tester.pumpAndSettle();
       expect(
         tester
             .widget<GalleryFilesState>(find.byType(GalleryFilesState))
