@@ -39,6 +39,9 @@ export const recoveryKeyFromMnemonicOrHex = async (value: string) =>
 export const recoveryKeyToMnemonic = async (recoveryKeyB64: string) =>
     (await wasm()).authRecoveryKeyToMnemonic(recoveryKeyB64);
 
+export const pingServer = async (origin: string, clientPackage: string) =>
+    (await wasm()).pingServer(origin, clientPackage);
+
 export const createSRPSession = async (
     srpSaltB64: string,
     srpUserID: string,

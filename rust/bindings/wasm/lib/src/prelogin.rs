@@ -1,6 +1,9 @@
 use crate::accounts::{Error as AccountsError, GeneratedKek};
 use ente_accounts::auth;
-use ente_core::{b64, crypto};
+use ente_core::{
+    b64, crypto,
+    http::{self, ApiConfig},
+};
 use serde::Serialize;
 use tsify::Tsify;
 use wasm_bindgen::prelude::*;
@@ -130,4 +133,13 @@ pub fn crypto_generate_key_pair() -> Result<<CryptoKeyPair as Tsify>::JsType, cr
     }
     .into_js()
     .map_err(Into::into)
+}
+
+#[wasm_bindgen(js_name = pingServer)]
+pub async fn ping_server(origin: &str, client_package: &str) -> Result<(), JsValue> {
+    let mut config = ApiConfig::new(origin.to_owned());
+    config.client_package = Some(client_package.to_owned());
+    http::ping(config)
+        .await
+        .map_err(|error| crate::js_error(&error, None))
 }

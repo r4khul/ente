@@ -10,15 +10,14 @@ import {
     TextField,
     type ModalProps,
 } from "@mui/material";
+import { clientPackageName } from "ente-base/app";
 import { FocusVisibleButton } from "ente-base/components/mui/FocusVisibleButton";
 import { useIsSmallWidth } from "ente-base/components/utils/hooks";
-import { ensureOk } from "ente-base/http";
 import { getKVS, removeKV, setKV } from "ente-base/kv";
-import log from "ente-base/log";
+import { pingServer } from "ente-prelogin-wasm";
 import { useFormik } from "formik";
 import { t } from "i18next";
 import React, { useEffect, useState } from "react";
-import { z } from "zod";
 import { SlideUpTransition } from "./mui/SlideUpTransition";
 
 interface DevSettingsProps {
@@ -240,16 +239,6 @@ const updateAPIOrigin = async (origin: string) => {
         return;
     }
 
-    const res = await fetch(`${origin}/ping`);
-    ensureOk(res);
-    try {
-        PingResponse.parse(await res.json());
-    } catch (e) {
-        log.error("Invalid response", e);
-        throw new Error("Invalid response", { cause: e });
-    }
-
+    await pingServer(origin, clientPackageName);
     await setKV("apiOrigin", origin);
 };
-
-const PingResponse = z.object({ message: z.enum(["pong"]) });

@@ -5,4 +5,5 @@ pub mod contacts;
 pub mod legacy;
 #[cfg(feature = "locker")]
 pub mod locker;
+pub mod ping;
 pub mod session;

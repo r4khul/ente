@@ -1,11 +1,13 @@
+import "dart:io";
+
 import "package:ente_components/ente_components.dart";
 import "package:ente_strings/ente_strings.dart";
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import "package:photos/core/event_bus.dart";
-import "package:photos/core/network/network.dart";
 import "package:photos/events/app_mode_changed_event.dart";
 import "package:photos/service_locator.dart";
+import "package:photos/src/rust/third_party/ente_frb_lib/ping.dart";
 import "package:photos/theme/ente_theme.dart";
 import "package:photos/ui/components/alert_bottom_sheet.dart";
 import "package:photos/ui/notification/toast.dart";
@@ -121,17 +123,16 @@ class _DeveloperSettingsPageState extends State<DeveloperSettingsPage> {
     );
   }
 
-  Future<void> _ping(String endpoint) async {
-    try {
-      final response = await NetworkClient.instance.getDio().get(
-        '$endpoint/ping',
-      );
-      if (response.data['message'] != 'pong') {
-        throw Exception('Invalid response');
-      }
-    } catch (e) {
-      throw Exception('Error occurred: $e');
-    }
+  Future<void> _ping(String endpoint) {
+    final services = ServiceLocator.instance;
+    return pingServer(
+      origin: endpoint,
+      userAgent:
+          services.enteDio.options.headers[HttpHeaders.userAgentHeader]
+              as String,
+      clientPackage: services.packageInfo.packageName,
+      clientVersion: services.packageInfo.version,
+    );
   }
 
   Future<String?> _maybeToggleLocalGalleryModeOption(String input) async {

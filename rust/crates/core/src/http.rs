@@ -432,6 +432,24 @@ pub struct PingResponse {
     pub id: String,
 }
 
+#[derive(Error, Debug)]
+pub enum PingError {
+    #[error(transparent)]
+    Http(#[from] Error),
+
+    #[error("unexpected ping response {0:?}")]
+    NotPong(String),
+}
+
+pub async fn ping(config: ApiConfig) -> Result<(), PingError> {
+    let response = Api::new(Http::new()?, config).ping().await?;
+    if response.message == "pong" {
+        Ok(())
+    } else {
+        Err(PingError::NotPong(response.message))
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum RetryProfile {
     Interactive,
@@ -934,6 +952,52 @@ mod tests {
         api.ping().await.unwrap();
 
         mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn ping_accepts_a_pong() {
+        let mut server = Server::new_async().await;
+        let mock = server
+            .mock("GET", "/ping")
+            .match_header("x-client-package", "io.ente.test")
+            .with_body(r#"{"message":"pong","id":"abc"}"#)
+            .create_async()
+            .await;
+
+        let mut config = ApiConfig::new(server.url());
+        config.client_package = Some("io.ente.test".into());
+        ping(config).await.unwrap();
+
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn ping_rejects_a_non_pong_body() {
+        let mut server = Server::new_async().await;
+        server
+            .mock("GET", "/ping")
+            .with_body(r#"{"message":"hello","id":"abc"}"#)
+            .create_async()
+            .await;
+
+        let err = ping(ApiConfig::new(server.url())).await.unwrap_err();
+        assert!(matches!(err, PingError::NotPong(message) if message == "hello"));
+    }
+
+    #[tokio::test]
+    async fn ping_rejects_an_error_status() {
+        let mut server = Server::new_async().await;
+        server
+            .mock("GET", "/ping")
+            .with_status(503)
+            .create_async()
+            .await;
+
+        let err = ping(ApiConfig::new(server.url())).await.unwrap_err();
+        assert!(matches!(
+            err,
+            PingError::Http(Error::Http { status: 503, .. })
+        ));
     }
 
     #[tokio::test]

@@ -10,6 +10,7 @@
         "ente-base": "*",
         "ente-gallery": "*",
         "ente-photos-wasm": "*",
+        "ente-prelogin-wasm": "*",
         "ente-utils": "*",
         "i18next": "26.4.2",
         "react": "19.3.0"

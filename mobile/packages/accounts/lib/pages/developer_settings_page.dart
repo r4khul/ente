@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:ente_components/ente_components.dart';
 import 'package:ente_strings/ente_strings.dart';
 import 'package:flutter/material.dart';
@@ -10,10 +9,12 @@ import 'package:logging/logging.dart';
 class DeveloperSettingsPage extends StatefulWidget {
   final String Function() getCurrentEndpoint;
   final Future<void> Function(String url) setEndpoint;
+  final Future<void> Function(String url) pingEndpoint;
 
   const DeveloperSettingsPage({
     required this.getCurrentEndpoint,
     required this.setEndpoint,
+    required this.pingEndpoint,
     super.key,
   });
 
@@ -109,7 +110,7 @@ class _DeveloperSettingsPageState extends State<DeveloperSettingsPage> {
     try {
       final uri = Uri.parse(url);
       if (uri.scheme == "http" || uri.scheme == "https") {
-        await _ping(url);
+        await widget.pingEndpoint(url);
         await widget.setEndpoint(url);
       } else {
         throw const FormatException();
@@ -131,17 +132,6 @@ class _DeveloperSettingsPageState extends State<DeveloperSettingsPage> {
       final message = context.strings.endpointUpdatedMessage;
       Navigator.of(context).pop();
       showToastComponent(context, message, state: BannerComponentState.success);
-    }
-  }
-
-  Future<void> _ping(String endpoint) async {
-    try {
-      final response = await Dio().get('$endpoint/ping');
-      if (response.data['message'] != 'pong') {
-        throw Exception('Invalid response');
-      }
-    } catch (e) {
-      throw Exception('Error occurred: $e');
     }
   }
 }

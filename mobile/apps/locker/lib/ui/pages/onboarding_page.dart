@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dots_indicator/dots_indicator.dart';
 import 'package:ente_accounts/pages/developer_settings_page.dart';
@@ -11,7 +12,9 @@ import 'package:ente_strings/ente_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import "package:flutter_svg/flutter_svg.dart";
+import 'package:locker/service_locator.dart';
 import 'package:locker/services/configuration.dart';
+import 'package:locker/src/rust/third_party/ente_frb_lib/ping.dart';
 import 'package:locker/ui/pages/home_page.dart';
 import "package:locker/utils/bottom_sheet_illustration.dart";
 
@@ -146,6 +149,23 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                     Configuration.instance.getHttpEndpoint(),
                                 setEndpoint: (url) async =>
                                     Configuration.instance.setHttpEndpoint(url),
+                                pingEndpoint: (url) {
+                                  final headers = ServiceLocator
+                                      .instance
+                                      .enteDio
+                                      .options
+                                      .headers;
+                                  return pingServer(
+                                    origin: url,
+                                    userAgent:
+                                        headers[HttpHeaders.userAgentHeader]
+                                            as String,
+                                    clientPackage:
+                                        headers['X-Client-Package'] as String,
+                                    clientVersion:
+                                        headers['X-Client-Version'] as String,
+                                  );
+                                },
                               );
                             },
                           ),

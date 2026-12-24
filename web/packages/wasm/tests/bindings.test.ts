@@ -8,6 +8,7 @@ import {
     encryptBox,
     generateKey,
     generateKeyPair,
+    pingServer,
 } from "ente-prelogin-wasm";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
@@ -382,6 +383,24 @@ describe("Locker Legacy", () => {
             session.free();
         }
     });
+});
+
+test("Server ping requires a pong from the origin", async () => {
+    let body = { message: "pong", id: "abc" };
+    let status = 200;
+    mockFetch((request) => {
+        expect(request.url).toBe("http://localhost:8080/ping");
+        expect(request.headers.get("X-Client-Package")).toBe("io.ente.test");
+        return status == 200
+            ? Response.json(body)
+            : new Response(null, { status });
+    });
+    const ping = () => pingServer("http://localhost:8080", "io.ente.test");
+    await expect(ping()).resolves.toBeUndefined();
+    body = { message: "hello", id: "abc" };
+    await expect(ping()).rejects.toThrow('unexpected ping response "hello"');
+    status = 503;
+    await expect(ping()).rejects.toThrow("HTTP 503");
 });
 
 const mockFetch = (

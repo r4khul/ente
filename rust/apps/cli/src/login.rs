@@ -6,7 +6,7 @@ use ente_accounts::{
     AccountsClient, AuthenticatedAccount, DEFAULT_API_ORIGIN, auth,
     login::{LoginFlow, LoginStep},
 };
-use ente_core::http::{Api, ApiConfig, Http};
+use ente_core::http::{self, ApiConfig};
 use serde::Deserialize;
 use uuid::Uuid;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
@@ -64,8 +64,7 @@ pub async fn login(args: LoginArgs, options: &Options) -> Result<(State, usize)>
     let access = vault.release();
     let mut config = ApiConfig::new(origin.clone());
     config.user_agent = Some(api::USER_AGENT.into());
-    Api::new(Http::new()?, config)
-        .ping()
+    http::ping(config)
         .await
         .context("cannot reach the selected Ente server")?;
     let mut credentials = match credentials {
