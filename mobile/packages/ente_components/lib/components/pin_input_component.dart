@@ -48,10 +48,24 @@ class PinInputComponent extends StatefulWidget {
   State<PinInputComponent> createState() => _PinInputComponentState();
 }
 
-class _PinInputComponentState extends State<PinInputComponent> {
+class _PinInputComponentState extends State<PinInputComponent>
+    implements TextSelectionGestureDetectorBuilderDelegate {
   static const _boxWidth = 49.0;
   static const _boxHeight = 52.0;
   static const _boxGap = 6.0;
+
+  @override
+  final editableTextKey = GlobalKey<EditableTextState>();
+
+  @override
+  bool get forcePressEnabled => false;
+
+  @override
+  bool get selectionEnabled => widget.useNativeKeyboard;
+
+  late final _gestureDetectorBuilder = _PinInputGestureDetectorBuilder(
+    state: this,
+  );
 
   FocusNode? _ownedFocusNode;
 
@@ -208,7 +222,7 @@ class _PinInputComponentState extends State<PinInputComponent> {
             fit: StackFit.expand,
             children: [
               ExcludeSemantics(child: _buildBoxes(context)),
-              _buildTextField(),
+              _buildEditableText(context),
             ],
           ),
         ),
@@ -239,45 +253,91 @@ class _PinInputComponentState extends State<PinInputComponent> {
     );
   }
 
-  Widget _buildTextField() {
-    Widget field = TextField(
-      controller: widget.controller,
-      focusNode: _focusNode,
-      autofocus: widget.autofocus,
-      enabled: !widget.isDisabled,
-      readOnly: !widget.useNativeKeyboard,
-      showCursor: false,
-      keyboardType: TextInputType.number,
-      textInputAction: TextInputAction.done,
-      autofillHints: widget.autofillHints,
-      autocorrect: false,
-      enableSuggestions: false,
-      enableIMEPersonalizedLearning: false,
-      obscureText: widget.obscureText,
-      obscuringCharacter: widget.obscuringCharacter,
-      maxLength: widget.length,
-      inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(widget.length),
-      ],
-      style: const TextStyle(color: Colors.transparent),
-      cursorColor: Colors.transparent,
-      decoration: const InputDecoration(
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        disabledBorder: InputBorder.none,
-        contentPadding: EdgeInsets.zero,
-        counterText: '',
-      ),
-      onTap: _moveSelectionToEnd,
-    );
-
-    if (widget.semanticLabel != null) {
-      field = Semantics(label: widget.semanticLabel, child: field);
-    }
-    return field;
+  void _requestKeyboard() {
+    _moveSelectionToEnd();
+    editableTextKey.currentState?.requestKeyboard();
   }
+
+  static Widget _buildContextMenu(
+    BuildContext context,
+    EditableTextState editableTextState,
+  ) {
+    if (SystemContextMenu.isSupportedByField(editableTextState)) {
+      return SystemContextMenu.editableText(
+        editableTextState: editableTextState,
+      );
+    }
+    return AdaptiveTextSelectionToolbar.editableText(
+      editableTextState: editableTextState,
+    );
+  }
+
+  Widget _buildEditableText(BuildContext context) {
+    return Semantics(
+      label: widget.semanticLabel,
+      enabled: !widget.isDisabled,
+      maxValueLength: widget.length,
+      currentValueLength: _value.length,
+      onTap: widget.isDisabled || !widget.useNativeKeyboard
+          ? null
+          : _requestKeyboard,
+      onFocus: widget.isDisabled ? null : _requestKeyboard,
+      child: IgnorePointer(
+        ignoring: widget.isDisabled,
+        child: ExcludeFocus(
+          excluding: widget.isDisabled,
+          child: TextFieldTapRegion(
+            child: _gestureDetectorBuilder.buildGestureDetector(
+              behavior: HitTestBehavior.opaque,
+              child: Center(
+                child: EditableText(
+                  key: editableTextKey,
+                  controller: widget.controller,
+                  focusNode: _focusNode,
+                  autofocus: widget.autofocus,
+                  readOnly: !widget.useNativeKeyboard,
+                  showCursor: false,
+                  showSelectionHandles: false,
+                  enableInteractiveSelection: widget.useNativeKeyboard,
+                  rendererIgnoresPointer: true,
+                  selectionControls: materialTextSelectionHandleControls,
+                  contextMenuBuilder: _buildContextMenu,
+                  keyboardType: TextInputType.number,
+                  keyboardAppearance: Theme.of(context).brightness,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: widget.autofillHints,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  enableIMEPersonalizedLearning: false,
+                  obscureText: widget.obscureText,
+                  obscuringCharacter: widget.obscuringCharacter,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(widget.length),
+                  ],
+                  style: const TextStyle(color: Colors.transparent),
+                  cursorColor: Colors.transparent,
+                  backgroundCursorColor: Colors.transparent,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PinInputGestureDetectorBuilder
+    extends TextSelectionGestureDetectorBuilder {
+  _PinInputGestureDetectorBuilder({required _PinInputComponentState state})
+    : _state = state,
+      super(delegate: state);
+
+  final _PinInputComponentState _state;
+
+  @override
+  void onUserTap() => _state._moveSelectionToEnd();
 }
 
 class _PinInputBox extends StatelessWidget {
