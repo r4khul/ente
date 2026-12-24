@@ -216,6 +216,20 @@ void main() {
     });
   });
 
+  test("closing PiP tells viewers where the video stopped", () async {
+    final closed = <(String, Duration)>[];
+    void handler(String path, Duration position) =>
+        closed.add((path, position));
+    EntePip.addCloseHandler(handler);
+    addTearDown(() => EntePip.removeCloseHandler(handler));
+
+    await EntePip.handleNativeCall(
+      const MethodCall("closed", {"path": "/tmp/a.mp4", "positionMs": 4200}),
+    );
+
+    expect(closed, [("/tmp/a.mp4", const Duration(milliseconds: 4200))]);
+  });
+
   test(
     "start reports replaced and closed starts instead of throwing",
     () async {

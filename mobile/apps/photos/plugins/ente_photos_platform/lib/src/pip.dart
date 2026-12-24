@@ -16,6 +16,8 @@ class PipRestore {
 
 typedef PipRestoreHandler = FutureOr<bool> Function(PipRestore restore);
 
+typedef PipCloseHandler = void Function(String path, Duration position);
+
 class EntePip {
   EntePip._();
 
@@ -28,6 +30,7 @@ class EntePip {
   static final _users = <String, int>{};
   static final _waitingToDelete = <String>{};
   static final _restoreHandlers = <PipRestoreHandler>[];
+  static final _closeHandlers = <PipCloseHandler>[];
 
   static PipRestoreHandler? fallbackRestoreHandler;
 
@@ -53,6 +56,15 @@ class EntePip {
 
   static void removeRestoreHandler(PipRestoreHandler handler) {
     _restoreHandlers.remove(handler);
+  }
+
+  static void addCloseHandler(PipCloseHandler handler) {
+    _listen();
+    _closeHandlers.add(handler);
+  }
+
+  static void removeCloseHandler(PipCloseHandler handler) {
+    _closeHandlers.remove(handler);
   }
 
   static Future<void> finishRestore() =>
@@ -137,6 +149,12 @@ class EntePip {
             isPlaying: args["isPlaying"] as bool,
           ),
         );
+      case "closed":
+        final path = args["path"] as String;
+        final position = Duration(milliseconds: args["positionMs"] as int);
+        for (final handler in [..._closeHandlers]) {
+          handler(path, position);
+        }
     }
     return null;
   }
