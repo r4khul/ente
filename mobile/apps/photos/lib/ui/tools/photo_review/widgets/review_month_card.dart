@@ -2,7 +2,6 @@ import "dart:math" as math;
 
 import "package:ente_components/ente_components.dart";
 import "package:flutter/material.dart";
-import "package:flutter_svg/flutter_svg.dart";
 import "package:hugeicons/hugeicons.dart";
 import "package:photos/models/file/file.dart";
 import "package:photos/models/photo_review/photo_review_models.dart";
@@ -50,7 +49,8 @@ class ReviewMonthCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.componentColors;
     final white = colors.specialWhite;
-    final showShadow = state != ReviewMonthState.inProgress;
+    final showShadow = state == ReviewMonthState.normal;
+    final ringProgress = state == ReviewMonthState.completed ? 1.0 : progress;
     final labelText = Transform.translate(
       offset: const Offset(0, _labelBaselineShift),
       child: FittedBox(
@@ -117,21 +117,22 @@ class ReviewMonthCard extends StatelessWidget {
                               : _defaultGradient,
                         ),
                       ),
-                      if (state == ReviewMonthState.completed)
+                      if (state == ReviewMonthState.completed) ...[
                         const DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: _completedTintGradient,
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ),
               ),
-              if (state == ReviewMonthState.inProgress)
+              if (state != ReviewMonthState.normal)
                 Positioned.fill(
                   child: CustomPaint(
                     painter: _ProgressRingPainter(
-                      progress: progress,
+                      progress: ringProgress,
                       color: colors.primary,
                     ),
                   ),
@@ -144,16 +145,9 @@ class ReviewMonthCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (state == ReviewMonthState.completed)
-                      SvgPicture.asset(
-                        sparkleAsset,
-                        width: 13,
-                        height: 13,
-                        colorFilter: ColorFilter.mode(white, BlendMode.srcIn),
-                      ),
                     const Spacer(),
-                    if (state == ReviewMonthState.inProgress) ...[
-                      _ProgressPill(progress: progress),
+                    if (state != ReviewMonthState.normal) ...[
+                      _ProgressPill(progress: ringProgress),
                       const SizedBox(height: Spacing.xs),
                     ],
                     labelText,
