@@ -2668,6 +2668,16 @@
     }
   },
   "memories": "Memories",
+  "memoriesPreservedMilestone": "{count} memories preserved",
+  "@memoriesPreservedMilestone": {
+    "description": "Shown once in the home header when the whole library reaches a round number of memories, like 1,000 or 5,000.",
+    "placeholders": {
+      "count": {
+        "type": "String",
+        "example": "1,000"
+      }
+    }
+  },
   "memoriesReadyNotificationTitle": "Rediscover your memories ✨",
   "memoriesReadyNotificationBody": "Curated for you, on your phone",
   "memoriesWidgetDesc": "Select the kinds of memories you want to see on your home screen.",

@@ -73,12 +73,13 @@ void main() {
     Widget child, {
     double textScale = 1,
     double width = 320,
+    Locale locale = const Locale("en"),
   }) => tester.pumpWidget(
     MaterialApp(
       theme: darkThemeData,
       localizationsDelegates: StringsLocalizations.localizationsDelegates,
       supportedLocales: StringsLocalizations.supportedLocales,
-      locale: const Locale("en"),
+      locale: locale,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(
           context,
@@ -322,6 +323,136 @@ void main() {
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
   });
 
+  testWidgets("a whole-library milestone plays once, for its own hold", (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final milestone = find.text("5,000");
+    int? shownMilestone() =>
+        tester.widget<BackupStatusIndicator>(indicator).milestone;
+    EnteFile upload(int id) => EnteFile()..uploadedFileID = 100 + id;
+    Future<void> uploadNew(int id) =>
+        fire(tester, FileUploadedEvent(upload(id)));
+    Future<void> startBackup(int libraryCount) async {
+      await tester.runAsync(() async {
+        final have = await FilesDB.instance.countOwnedUploadedFiles(1);
+        await FilesDB.instance.insertMultiple([
+          for (var id = have; id < libraryCount; id++)
+            EnteFile()
+              ..uploadedFileID = 10000 + id
+              ..ownerID = 1
+              ..collectionID = 9
+              ..title = "$id.jpg"
+              ..fileType = FileType.image
+              ..creationTime = id
+              ..modificationTime = id,
+        ]);
+      });
+      await fire(tester, syncing);
+      await fire(tester, preparing(40));
+      await tester.runAsync(() async {
+        await FilesDB.instance.countOwnedUploadedFiles(1);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+    }
+
+    await show(tester, const StatusBarWidget());
+    await startBackup(4998);
+    expect(localSettings.backupMilestone, 1000);
+    await uploadNew(1);
+    await fire(tester, FileUploadedEvent(upload(1), isReupload: true));
+    expect(milestone, findsNothing);
+    await uploadNew(2);
+    expect(milestone, findsOneWidget);
+    expect(find.text("memories preserved"), findsOneWidget);
+    expect(
+      tester.getSemantics(indicator),
+      isSemantics(label: "5,000 memories preserved", isButton: true),
+    );
+    expect(localSettings.backupMilestone, 5000);
+
+    await fire(tester, uploading(3, 40));
+    await fire(tester, completed());
+    await tester.pump(const Duration(milliseconds: 2500));
+    expect(shownMilestone(), 5000);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(shownMilestone(), isNull);
+    expect(find.text("All memories preserved"), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1800));
+    expect(indicator, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(indicator, findsNothing);
+
+    await startBackup(5001);
+    await uploadNew(3);
+    expect(milestone, findsNothing);
+    await fire(tester, completed());
+
+    await startBackup(9999);
+    await fire(tester, paused);
+    await uploadNew(4);
+    expect(shownMilestone(), isNull);
+    await startBackup(9999);
+    await uploadNew(5);
+    expect(shownMilestone(), 10000);
+    expect(find.text("10,000"), findsOneWidget);
+    await fire(tester, paused);
+    expect(shownMilestone(), isNull);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets("a milestone fits every header width, text size and language", (
+    tester,
+  ) async {
+    await show(
+      tester,
+      const BackupStatusIndicator(caption: "", milestone: 1000),
+    );
+    await tester.pump(const Duration(seconds: 5));
+    expect(tester.takeException(), isNull);
+    for (final (language, textScale, width, reducedMotion) in [
+      for (final language in ["en", "de", "ar", "ja"])
+        for (final textScale in [1.0, 1.5, 2.0])
+          for (final width in [240.0, 375.0])
+            (language, textScale, width, false),
+      ("en", 2.0, 240.0, true),
+    ]) {
+      Widget line(int? milestone) => Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(disableAnimations: reducedMotion),
+          child: BackupStatusIndicator(
+            caption: "1,234,567/7,654,321 memories preserved",
+            progress: 0.16,
+            milestone: milestone,
+            widestCaption: "7,654,321/7,654,321 memories preserved",
+          ),
+        ),
+      );
+      Future<void> showLine(int? milestone) => show(
+        tester,
+        line(milestone),
+        textScale: textScale,
+        width: width,
+        locale: Locale(language),
+      );
+      await showLine(null);
+      await showLine(1000000);
+      for (var i = 0; i < 25; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+      }
+      expect(find.textContaining("1,000,000"), findsOneWidget);
+      await showLine(null);
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.textContaining("1,000,000"), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   test("the album copies of an upload are found through an index", () async {
     final db = await FilesDB.instance.sqliteAsyncDB;
     final plan = await db.getAll(
@@ -371,7 +502,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1400));
     expect(indicator, findsOneWidget);
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(logo, findsOneWidget);
     expect(indicator, findsNothing);
 

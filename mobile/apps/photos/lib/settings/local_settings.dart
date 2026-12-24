@@ -157,6 +157,7 @@ class LocalSettings {
       "memories.initial_notification_scheduled_at";
   static const _kForcedInitialMemoriesRefresh =
       "memories.forced_initial_memories_refresh";
+  static const _kBackupMilestone = "ls.backup_milestone";
 
   final SharedPreferences _prefs;
 
@@ -172,6 +173,11 @@ class LocalSettings {
   Future<void> setIsFromLocalGalleryToEnte(bool value) async {
     await _prefs.setBool(_kIsFromLocalGalleryToEnte, value);
   }
+
+  int? get backupMilestone => _prefs.getInt(_kBackupMilestone);
+
+  Future<void> setBackupMilestone(int value) =>
+      _prefs.setInt(_kBackupMilestone, value);
 
   LocalSettings(this._prefs);
 

@@ -9,6 +9,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import "package:intl/intl.dart";
 import "package:logging/logging.dart";
 import 'package:material_ui/material_ui.dart';
+import 'package:photos/core/configuration.dart';
 import 'package:photos/core/event_bus.dart';
 import 'package:photos/db/files_db.dart';
 import 'package:photos/events/christmas_banner_event.dart';
@@ -51,6 +52,7 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
   static final _logger = Logger("StatusBarWidget");
 
   late StreamSubscription<SyncStatusUpdate> _subscription;
+  late StreamSubscription<FileUploadedEvent> _uploadSubscription;
   late StreamSubscription<NotificationEvent> _notificationSubscription;
   late StreamSubscription<ChristmasBannerEvent> _christmasBannerSubscription;
   bool _isPausedDueToNetwork = false;
@@ -63,12 +65,26 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
   final LargeBackupSessionTracker _largeBackupSession =
       SyncService.instance.largeBackupSessionTracker;
   Error? _syncError;
+  SyncStatusUpdate? _latestEvent = SyncService.instance
+      .getLastSyncStatusEvent();
+  int? _libraryCount;
+  int? _milestone;
+  Future<void> _milestoneHold = Future.value();
 
   @override
   void initState() {
-    _subscription = Bus.instance.on<SyncStatusUpdate>().listen((event) {
+    _subscription = Bus.instance.on<SyncStatusUpdate>().listen((event) async {
       _logger.info("Received event " + event.status.toString());
+      _latestEvent = event;
       _isPausedDueToNetwork = event.status == SyncStatus.paused;
+      if (event.status == SyncStatus.preparingForUpload) {
+        _countLibrary().ignore();
+      } else if (event.status == SyncStatus.paused ||
+          event.status == SyncStatus.error ||
+          event.wasStopped) {
+        _milestone = null;
+        _milestoneHold = Future.value();
+      }
       if (event.status == SyncStatus.error) {
         setState(() {
           _syncError = event.error;
@@ -82,8 +98,9 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
       }
       if (event.status == SyncStatus.completedFirstGalleryImport ||
           event.status == SyncStatus.completedBackup) {
+        await _milestoneHold;
         Future.delayed(const Duration(milliseconds: 2000), () {
-          if (mounted) {
+          if (mounted && identical(_latestEvent, event)) {
             setState(() {
               _showStatus = false;
             });
@@ -95,6 +112,17 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
         });
       }
     });
+    _uploadSubscription = Bus.instance.on<FileUploadedEvent>().listen((event) {
+      final count = _libraryCount;
+      if (count != null && !event.isReupload) {
+        _libraryCount = count + 1;
+        _celebrateMilestone();
+      }
+    });
+    if (_isBackingUp) {
+      _showStatus = true;
+      _countLibrary().ignore();
+    }
     _notificationSubscription = Bus.instance.on<NotificationEvent>().listen((
       event,
     ) {
@@ -118,9 +146,63 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
   @override
   void dispose() {
     _subscription.cancel();
+    _uploadSubscription.cancel();
     _notificationSubscription.cancel();
     _christmasBannerSubscription.cancel();
     super.dispose();
+  }
+
+  static int _milestoneFor(int memories) => memories < 5000
+      ? (memories < 1000 ? 0 : 1000)
+      : memories - memories % 5000;
+
+  Future<void> _countLibrary() async {
+    final count = await FilesDB.instance.countOwnedUploadedFiles(
+      Configuration.instance.getUserID()!,
+    );
+    if (!mounted) return;
+    if (localSettings.backupMilestone == null) {
+      localSettings.setBackupMilestone(_milestoneFor(count)).ignore();
+    }
+    _libraryCount = count;
+  }
+
+  void _celebrateMilestone() {
+    final count = _libraryCount, shown = localSettings.backupMilestone;
+    if (count == null ||
+        shown == null ||
+        _milestone != null ||
+        _milestoneFor(count) <= shown ||
+        !_isHeaderOnScreen()) {
+      return;
+    }
+    final milestone = _milestoneFor(count);
+    localSettings.setBackupMilestone(milestone).ignore();
+    setState(() => _milestone = milestone);
+    _milestoneHold = Future.delayed(const Duration(milliseconds: 3500), () {
+      if (mounted && _milestone == milestone) {
+        setState(() => _milestone = null);
+      }
+    });
+  }
+
+  bool get _isBackingUp =>
+      _latestEvent?.status == SyncStatus.preparingForUpload ||
+      _latestEvent?.status == SyncStatus.inProgress;
+
+  bool _isHeaderOnScreen() {
+    final box = context.findRenderObject();
+    return _isBackingUp &&
+        _showStatus &&
+        !_showErrorBanner &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        TickerMode.getValuesNotifier(context).value.enabled &&
+        (ModalRoute.isCurrentOf(context) ?? true) &&
+        !(Scaffold.maybeOf(context)?.isDrawerOpen ?? false) &&
+        !_largeBackupSession.isStandbyScreenActive &&
+        box is RenderBox &&
+        box.hasSize &&
+        box.localToGlobal(Offset.zero).dy >= 0;
   }
 
   @override
@@ -141,7 +223,7 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
                       forceCustomPageRoute: true,
                     ).ignore();
                   },
-                  child: const SyncStatusWidget(),
+                  child: SyncStatusWidget(milestone: _milestone),
                 )
               : SvgPicture.asset(
                   "assets/ente-branding.svg",
@@ -253,14 +335,16 @@ Widget _bannerPadding(Widget child) {
 }
 
 class SyncStatusWidget extends StatefulWidget {
-  const SyncStatusWidget({super.key});
+  const SyncStatusWidget({this.milestone, super.key});
+
+  final int? milestone;
 
   @override
   State<SyncStatusWidget> createState() => _SyncStatusWidgetState();
 }
 
 class _SyncStatusWidgetState extends State<SyncStatusWidget> {
-  static const Duration kSleepDuration = Duration(milliseconds: 3000);
+  static const Duration kSleepDuration = Duration(milliseconds: 6000);
 
   SyncStatusUpdate? _event;
   FileUploadedEvent? _latestUpload;
@@ -407,6 +491,13 @@ class _SyncStatusWidgetState extends State<SyncStatusWidget> {
           : null,
       isPaused: isPaused,
       isDone: isBackupComplete,
+      milestone: widget.milestone,
+      widestCaption: isUploading
+          ? context.strings.syncProgress(
+              completed: NumberFormat().format(event.total),
+              total: NumberFormat().format(event.total),
+            )
+          : null,
     );
   }
 

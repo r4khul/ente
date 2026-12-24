@@ -2487,6 +2487,17 @@ class FilesDB with SqlDbBase {
     return FileLoadResult(filteredFiles, files.length == limit);
   }
 
+  Future<int> countOwnedUploadedFiles(int ownerID) async {
+    final db = await instance.sqliteAsyncDB;
+    final row = await db.get(
+      'SELECT COUNT(DISTINCT $columnUploadedFileID) AS count FROM $filesTable '
+      'WHERE $columnOwnerID = ? AND $columnUploadedFileID IS NOT NULL '
+      'AND $columnUploadedFileID IS NOT -1',
+      [ownerID],
+    );
+    return row['count'] as int;
+  }
+
   Future<int> countOwnedFilesUpdatedSince(
     int ownerID,
     int time, {

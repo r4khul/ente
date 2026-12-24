@@ -34,7 +34,9 @@ class _HomeHeaderWidgetState extends State<HomeHeaderWidget> {
         ),
         Expanded(
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
+            duration: const Duration(milliseconds: 400),
+            switchInCurve: const Interval(0.5, 1),
+            switchOutCurve: const Interval(0.5, 1),
             child: widget.centerWidget,
           ),
         ),
