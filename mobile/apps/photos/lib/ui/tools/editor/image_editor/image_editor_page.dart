@@ -15,10 +15,17 @@ import 'package:path/path.dart' as path;
 import "package:photo_manager/photo_manager.dart";
 import "package:photos/core/event_bus.dart";
 import "package:photos/db/files_db.dart";
+import "package:photos/db/ml/db.dart";
+import "package:photos/db/offline_files_db.dart";
 import "package:photos/events/local_photos_updated_event.dart";
 import 'package:photos/models/file/file.dart' as ente;
 import "package:photos/models/location/location.dart";
+import "package:photos/models/ml/face/box.dart";
 import "package:photos/module/metadata/local_file.dart";
+import "package:photos/service_locator.dart";
+import "package:photos/services/machine_learning/face_ml/face_filtering/face_filtering_constants.dart";
+import "package:photos/services/machine_learning/ml_indexing_isolate.dart";
+import "package:photos/services/machine_learning/ml_model_download_service.dart";
 import "package:photos/services/sync/sync_service.dart";
 import "package:photos/ui/common/photo_library_add_permission.dart";
 import "package:photos/ui/components/action_sheet_widget.dart";
@@ -28,16 +35,18 @@ import "package:photos/ui/notification/toast.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_app_bar.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_constants.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_crop_rotate.dart";
+import "package:photos/ui/tools/editor/image_editor/image_editor_draw_bar.dart";
+import "package:photos/ui/tools/editor/image_editor/image_editor_draw_controller.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_filter_bar.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_layer_selection.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_main_bottom_bar.dart";
-import "package:photos/ui/tools/editor/image_editor/image_editor_paint_bar.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_text_bar.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_tune_bar.dart";
 import "package:photos/ui/viewer/file/detail_page.dart";
 import "package:photos/utils/dialog_util.dart";
 import "package:photos/utils/image_util.dart";
 import "package:photos/utils/lossless_edits.dart";
+import "package:photos/utils/ml_util.dart";
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 class ImageEditorPage extends StatefulWidget {
@@ -189,6 +198,66 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
         await PhotoManager.startChangeNotify();
       }
     }
+  }
+
+  Future<List<FaceBox>?> _loadFaceBoxes() async {
+    final file = widget.originalFile;
+    final int? fileKey;
+    if (isLocalGalleryMode) {
+      final localId = file.localID;
+      if (localId == null || localId.isEmpty) return null;
+      fileKey = (await OfflineFilesDB.instance.getLocalIntIdsForLocalIds([
+        localId,
+      ]))[localId];
+    } else {
+      fileKey = file.uploadedFileID;
+    }
+    if (fileKey == null) return null;
+    final db = isLocalGalleryMode
+        ? MLDataDB.localGalleryInstance
+        : MLDataDB.instance;
+    final faces = await db.getFacesForGivenFileID(fileKey);
+    if (faces == null || faces.every((face) => face.score < 0)) return null;
+    return [
+      for (final face in faces)
+        if (face.score >= kMinFaceDetectionScore && !face.detection.isEmpty)
+          face.detection.box,
+    ];
+  }
+
+  Future<List<FaceBox>> _detectFaceBoxes() async {
+    if (!localSettings.isMLLocalIndexingEnabled) {
+      throw StateError("Machine learning is off on this device");
+    }
+    final models = MLModelDownloadService.instance;
+    await models.ensureModelsDownloaded(onlyIndexingModels: true);
+    if (!models.areIndexingModelsDownloaded) {
+      throw StateError("Face detection models are not ready");
+    }
+    final file = widget.originalFile;
+    final uploadedFileID = file.uploadedFileID;
+    final result = await MLIndexingIsolate.instance.analyzeImage(
+      FileMLInstruction(
+        file: file,
+        mode: uploadedFileID == null ? MLMode.localGallery : MLMode.enteGallery,
+        localGalleryFileKey: uploadedFileID == null ? 0 : null,
+        shouldRunFaces: true,
+        shouldRunClip: false,
+      ),
+      widget.file.path,
+    );
+    final faces = result?.faces;
+    if (faces == null) throw StateError("Face detection did not run");
+    return [
+      for (final face in faces)
+        if (face.detection.score >= kMinFaceDetectionScore)
+          FaceBox(
+            x: face.detection.xMinBox,
+            y: face.detection.yMinBox,
+            width: face.detection.width,
+            height: face.detection.height,
+          ),
+    ];
   }
 
   Future<bool> _confirmDiscardEdits(BuildContext context) async {
@@ -399,46 +468,17 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
                   ),
                 ),
               ),
-              paintEditor: PaintEditorConfigs(
-                style: PaintEditorStyle(
-                  initialColor: const Color(0xFF00FFFF),
-                  background: colors.backgroundBase,
-                  uiOverlayStyle: editorUiOverlayStyle,
-                ),
-                widgets: PaintEditorWidgets(
-                  appBar: (editor, rebuildStream) {
-                    return ReactiveAppbar(
-                      builder: (context) {
-                        return ImageEditorAppBar(
-                          enableRedo: editor.canRedo,
-                          enableUndo: editor.canUndo,
-                          key: const Key('image_editor_app_bar'),
-                          redo: () => editor.redoAction(),
-                          undo: () => editor.undoAction(),
-                          configs: editor.configs,
-                          done: () => editor.done(),
-                          close: () => editor.close(),
-                        );
-                      },
-                      stream: rebuildStream,
-                    );
-                  },
-                  colorPicker:
-                      (paintEditor, rebuildStream, currentColor, setColor) =>
-                          null,
-                  bottomBar: (editorState, rebuildStream) {
-                    return ReactiveWidget(
-                      builder: (context) {
-                        return ImageEditorPaintBar(
-                          configs: editorState.configs,
-                          callbacks: editorState.callbacks,
-                          editor: editorState,
-                          i18nColor: 'Color',
-                        );
-                      },
-                      stream: rebuildStream,
-                    );
-                  },
+              paintEditor: imageEditorPaintConfigs(
+                context,
+                uiOverlayStyle: editorUiOverlayStyle,
+                environment: ImageEditorDrawEnvironment(
+                  loadFaces: _loadFaceBoxes,
+                  canDetectFaces: () => hasGrantedMLConsent,
+                  detectFaces: _detectFaceBoxes,
+                  showMessage: (message) => showShortToast(context, message),
+                  snapHintsShown: () => localSettings.imageEditorSnapHintsShown,
+                  onSnapHintShown: () =>
+                      unawaited(localSettings.recordImageEditorSnapHint()),
                 ),
               ),
               textEditor: imageEditorTextConfigs(context),

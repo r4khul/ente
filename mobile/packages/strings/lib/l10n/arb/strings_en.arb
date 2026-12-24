@@ -1954,31 +1954,67 @@
   "imageEditorAlignCenter": "Align center",
   "imageEditorAlignLeft": "Align left",
   "imageEditorAlignRight": "Align right",
+  "imageEditorArrow": "Arrow",
   "imageEditorBackgroundColor": "Background color",
   "imageEditorBlue": "Blue",
+  "imageEditorBlur": "Blur",
+  "@imageEditorBlur": {
+    "description": "Drawing tool that blurs part of a photo"
+  },
+  "imageEditorBlurFaces": "Blur faces",
   "imageEditorBold": "Bold",
   "imageEditorBrightness": "Brightness",
   "imageEditorContrast": "Contrast",
   "imageEditorCustomColor": "Custom color",
   "imageEditorDuplicate": "Duplicate",
+  "imageEditorEllipse": "Ellipse",
   "imageEditorEnterText": "Enter text",
   "imageEditorExposure": "Exposure",
+  "imageEditorFaces": "Faces",
+  "@imageEditorFaces": {
+    "description": "Button that blurs every face found in the photo"
+  },
+  "imageEditorFacesNeedMachineLearning": "Turn on machine learning in settings to find faces",
+  "imageEditorFacesUnavailable": "Couldn't find faces right now. Paint over them with the brush.",
   "imageEditorFade": "Fade",
+  "imageEditorFillShape": "Fill shape",
   "imageEditorGreen": "Green",
+  "imageEditorHoldToSnap": "Hold to snap to a shape",
+  "@imageEditorHoldToSnap": {
+    "description": "Hint shown while drawing a stroke"
+  },
   "imageEditorHue": "Hue",
   "imageEditorItalic": "Italic",
+  "imageEditorLine": "Line",
+  "@imageEditorLine": {
+    "description": "Shape that draws a straight line"
+  },
+  "imageEditorMarker": "Marker",
   "imageEditorNoBackground": "No background",
   "@imageEditorNoBackground": {
     "description": "Text background style with no visible background"
   },
+  "imageEditorNoFacesFound": "No faces found. Paint over them with the brush.",
   "imageEditorOrange": "Orange",
+  "imageEditorPen": "Pen",
+  "imageEditorPickColor": "Pick a color from the photo",
   "imageEditorPink": "Pink",
   "imageEditorPurple": "Purple",
+  "imageEditorRectangle": "Rectangle",
   "imageEditorRed": "Red",
   "imageEditorSaturation": "Saturation",
+  "imageEditorShapes": "Shapes",
+  "imageEditorSize": "Size",
+  "@imageEditorSize": {
+    "description": "Control for the brush or eraser size"
+  },
   "imageEditorSolidBackground": "Solid background",
   "@imageEditorSolidBackground": {
     "description": "Text background style with a fully opaque color"
+  },
+  "imageEditorStrength": "Strength",
+  "@imageEditorStrength": {
+    "description": "Control for how strong the blur or pixelation is"
   },
   "imageEditorTeal": "Teal",
   "imageEditorTemperature": "Temperature",
@@ -1992,6 +2028,7 @@
   "@imageEditorTranslucentBackground": {
     "description": "Text background style with a half-transparent color"
   },
+  "imageEditorTriangle": "Triangle",
   "imageEditorWhite": "White",
   "imageNotAnalyzed": "Image not analyzed",
   "immediate": "Immediate",

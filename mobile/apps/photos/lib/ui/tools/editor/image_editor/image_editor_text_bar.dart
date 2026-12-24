@@ -3,6 +3,7 @@ import "package:ente_strings/ente_strings.dart";
 import "package:flutter/material.dart";
 import "package:hugeicons/hugeicons.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_app_bar.dart";
+import "package:photos/ui/tools/editor/image_editor/image_editor_bar_controls.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_color_picker.dart";
 import "package:pro_image_editor/core/models/styles/sub_editor_page_style.dart";
 import "package:pro_image_editor/pro_image_editor.dart";
@@ -116,20 +117,9 @@ class _ImageEditorTextPageState extends TextEditorState {
 }
 
 const _textFieldTopFraction = 0.12;
-const _controlSize = 48.0;
 const _rowHeight = 48.0;
-const _pillRadius = 25.0;
 const _fontMenuWidth = 196.0;
 const _fontMenuItemHeight = 52.0;
-const _hueColors = [
-  Color(0xFFFF0000),
-  Color(0xFFFFFF00),
-  Color(0xFF00FF00),
-  Color(0xFF00FFFF),
-  Color(0xFF0000FF),
-  Color(0xFFFF00FF),
-  Color(0xFFFF0000),
-];
 
 enum _ColorTarget { text, background }
 
@@ -146,8 +136,6 @@ class _ImageEditorTextBarState extends State<ImageEditorTextBar> {
   final _fontMenu = OverlayPortalController();
   var _colorTarget = _ColorTarget.text;
   var _showHueSlider = false;
-  var _swatchesAtStart = true;
-  var _swatchesAtEnd = true;
   late double _textColorHue = _initialHue(widget.editor.primaryColor);
   late double _backgroundColorHue = _initialHue(widget.editor.secondaryColor);
 
@@ -235,18 +223,6 @@ class _ImageEditorTextBarState extends State<ImageEditorTextBar> {
     });
   }
 
-  bool _updateSwatchFades(ScrollMetrics metrics) {
-    final atStart = metrics.extentBefore <= 0;
-    final atEnd = metrics.extentAfter <= 0;
-    if (atStart != _swatchesAtStart || atEnd != _swatchesAtEnd) {
-      setState(() {
-        _swatchesAtStart = atStart;
-        _swatchesAtEnd = atEnd;
-      });
-    }
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
     final landscape =
@@ -322,21 +298,21 @@ class _ImageEditorTextBarState extends State<ImageEditorTextBar> {
           ),
         ),
         const SizedBox(width: Spacing.sm),
-        _BarButton(
+        ImageEditorBarButton(
           label: strings.imageEditorBold,
           icon: HugeIcons.strokeRoundedTextBold,
           isSelected: _isBold,
           onTap: () => _setTextStyle(bold: !_isBold),
         ),
         const SizedBox(width: Spacing.sm),
-        _BarButton(
+        ImageEditorBarButton(
           label: strings.imageEditorItalic,
           icon: HugeIcons.strokeRoundedTextItalic,
           isSelected: _isItalic,
           onTap: () => _setTextStyle(italic: !_isItalic),
         ),
         const SizedBox(width: Spacing.sm),
-        _BarButton(
+        ImageEditorBarButton(
           label: alignLabel,
           icon: alignIcon,
           onTap: _editor.toggleTextAlign,
@@ -365,7 +341,7 @@ class _ImageEditorTextBarState extends State<ImageEditorTextBar> {
             controller: _fontMenu,
             overlayChildBuilder: _buildFontMenu,
             child: Container(
-              height: _controlSize,
+              height: imageEditorControlSize,
               padding: const EdgeInsetsDirectional.only(
                 start: Spacing.lg,
                 end: Spacing.md,
@@ -374,7 +350,7 @@ class _ImageEditorTextBarState extends State<ImageEditorTextBar> {
                 color: isOpen
                     ? colors.fillBase.withValues(alpha: 0.9)
                     : colors.fillLight,
-                borderRadius: BorderRadius.circular(_pillRadius),
+                borderRadius: BorderRadius.circular(imageEditorPillRadius),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -542,7 +518,7 @@ class _ImageEditorTextBarState extends State<ImageEditorTextBar> {
     final isDark =
         ThemeData.estimateBrightnessForColor(background.withValues(alpha: 1)) ==
         Brightness.dark;
-    return _BarButton(
+    return ImageEditorBarButton(
       label: label,
       onTap: _cycleBackground,
       child: Container(
@@ -576,11 +552,11 @@ class _ImageEditorTextBarState extends State<ImageEditorTextBar> {
     return Row(
       children: [
         Container(
-          height: _controlSize,
+          height: imageEditorControlSize,
           padding: EdgeInsets.zero,
           decoration: BoxDecoration(
             color: colors.fillLight,
-            borderRadius: BorderRadius.circular(_pillRadius),
+            borderRadius: BorderRadius.circular(imageEditorPillRadius),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -597,11 +573,10 @@ class _ImageEditorTextBarState extends State<ImageEditorTextBar> {
                   HugeIcons.strokeRoundedTextSquare,
                 ),
               ])
-                _BarButton(
+                ImageEditorBarButton(
                   label: targetLabel,
                   icon: icon,
                   isSelected: _colorTarget == target,
-                  size: const Size.square(_controlSize),
                   restingColor: Colors.transparent,
                   onTap: () => _selectColorTarget(target),
                 ),
@@ -618,7 +593,7 @@ class _ImageEditorTextBarState extends State<ImageEditorTextBar> {
                   onChanged: _selectHue,
                   padding: EdgeInsets.zero,
                 )
-              : _buildSwatches(context),
+              : ImageEditorSwatchStrip(color: _color, onSelected: _selectColor),
         ),
         const SizedBox(width: Spacing.sm),
         _buildHueSliderButton(context),
@@ -626,227 +601,15 @@ class _ImageEditorTextBarState extends State<ImageEditorTextBar> {
     );
   }
 
-  List<(Color, String)> _swatches(BuildContext context) {
-    final strings = context.strings;
-    final colors = context.componentColors;
-    return [
-      (Colors.black, strings.black),
-      (Colors.white, strings.imageEditorWhite),
-      (colors.blue, strings.imageEditorBlue),
-      (colors.warning, strings.imageEditorRed),
-      (colors.green, strings.imageEditorGreen),
-      (colors.caution, strings.imageEditorOrange),
-      (colors.accentPink, strings.imageEditorPink),
-      (colors.accentTeal, strings.imageEditorTeal),
-      (colors.purple, strings.imageEditorPurple),
-    ];
-  }
-
-  Widget _buildSwatches(BuildContext context) {
-    final colors = context.componentColors;
-    return Container(
-      height: _controlSize,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: colors.fillLight,
-        borderRadius: BorderRadius.circular(_pillRadius),
-      ),
-      child: NotificationListener<ScrollMetricsNotification>(
-        onNotification: (notification) =>
-            _updateSwatchFades(notification.metrics),
-        child: NotificationListener<ScrollUpdateNotification>(
-          onNotification: (notification) =>
-              _updateSwatchFades(notification.metrics),
-          child: ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (rect) => LinearGradient(
-              begin: AlignmentDirectional.centerStart,
-              end: AlignmentDirectional.centerEnd,
-              colors: [
-                _swatchesAtStart ? Colors.white : Colors.transparent,
-                Colors.white,
-                Colors.white,
-                _swatchesAtEnd ? Colors.white : Colors.transparent,
-              ],
-              stops: const [0, 0.1, 0.9, 1],
-            ).createShader(rect, textDirection: Directionality.of(context)),
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
-              children: [
-                for (final (swatch, name) in _swatches(context))
-                  _Swatch(
-                    color: swatch,
-                    label: name,
-                    isSelected: _color == swatch,
-                    onTap: () => _selectColor(swatch),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildHueSliderButton(BuildContext context) {
-    final strings = context.strings;
     if (_showHueSlider) {
-      return _BarButton(
-        label: strings.close,
-        icon: HugeIcons.strokeRoundedCancel01,
-        onTap: _toggleHueSlider,
-      );
+      return ImageEditorCloseButton(onTap: _toggleHueSlider);
     }
-    return _BarButton(
-      label: strings.imageEditorCustomColor,
+    return ImageEditorCustomColorButton(
+      isSelected: !imageEditorSwatches(
+        context,
+      ).any((swatch) => swatch.$1 == _color),
       onTap: _toggleHueSlider,
-      child: _SwatchRing(
-        isSelected: !_swatches(context).any((swatch) => swatch.$1 == _color),
-        child: const DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: SweepGradient(colors: _hueColors),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BarButton extends StatelessWidget {
-  const _BarButton({
-    required this.label,
-    required this.onTap,
-    this.icon,
-    this.child,
-    this.isSelected,
-    this.size = const Size.square(_controlSize),
-    this.restingColor,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-  final List<List<dynamic>>? icon;
-  final Widget? child;
-  final bool? isSelected;
-  final Size size;
-  final Color? restingColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.componentColors;
-    final isSelected = this.isSelected ?? false;
-    return Semantics(
-      button: true,
-      selected: this.isSelected,
-      label: label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Tooltip(
-        message: label,
-        excludeFromSemantics: true,
-        child: GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: Center(
-            widthFactor: 1,
-            child: Container(
-              width: size.width,
-              height: size.height,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? colors.fillBase.withValues(alpha: 0.9)
-                    : restingColor ?? colors.fillLight,
-                borderRadius: BorderRadius.circular(_pillRadius),
-              ),
-              child:
-                  child ??
-                  HugeIcon(
-                    icon: icon!,
-                    size: IconSizes.small,
-                    color: isSelected ? colors.textReverse : colors.iconColor,
-                  ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Swatch extends StatelessWidget {
-  const _Swatch({
-    required this.color,
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final Color color;
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: label,
-      onTap: onTap,
-      child: Tooltip(
-        message: label,
-        excludeFromSemantics: true,
-        child: GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: SizedBox(
-            width: _controlSize,
-            child: Center(
-              child: _SwatchRing(
-                isSelected: isSelected,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: context.componentColors.strokeFaint,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SwatchRing extends StatelessWidget {
-  const _SwatchRing({required this.isSelected, required this.child});
-
-  final bool isSelected;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 32,
-      height: 32,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: isSelected
-              ? context.componentColors.fillBase
-              : Colors.transparent,
-          width: 2,
-        ),
-      ),
-      child: child,
     );
   }
 }

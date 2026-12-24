@@ -124,6 +124,7 @@ class LocalSettings {
       "media_management_hint_dismissed_at";
   static const _kIsFromLocalGalleryToEnte =
       "ls.pending_backup_selection_from_local_import";
+  static const _kImageEditorSnapHintsShown = "ls.image_editor_snap_hints_shown";
 
   static const _kWidgetHideTextFlags = "ls.widget_hide_text_flags";
 
@@ -741,6 +742,16 @@ class LocalSettings {
     final elapsed = DateTime.now().millisecondsSinceEpoch - dismissedAtMs;
     return elapsed >= 0 &&
         elapsed < mediaManagementHintDismissDuration.inMilliseconds;
+  }
+
+  int get imageEditorSnapHintsShown =>
+      _prefs.getInt(_kImageEditorSnapHintsShown) ?? 0;
+
+  Future<void> recordImageEditorSnapHint() async {
+    await _prefs.setInt(
+      _kImageEditorSnapHintsShown,
+      imageEditorSnapHintsShown + 1,
+    );
   }
 
   Future<void> incrementMediaManagementHintDeleteAttempts() async {
