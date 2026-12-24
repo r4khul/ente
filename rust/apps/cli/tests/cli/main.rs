@@ -1198,3 +1198,5 @@ mod mail;
 mod museum;
 
 mod paste;
+
+mod public;

@@ -58,6 +58,23 @@ pub struct FilePage {
 }
 
 pub async fn files_diff(session: &Session, collection_id: i64, since: i64) -> Result<FilePage> {
+    file_page(
+        &session.api,
+        "/collections/v2/diff",
+        &[("collectionID", collection_id), ("sinceTime", since)],
+        collection_id,
+        since,
+    )
+    .await
+}
+
+pub(crate) async fn file_page(
+    api: &http::Api,
+    path: &str,
+    query: &[(&str, i64)],
+    collection_id: i64,
+    since: i64,
+) -> Result<FilePage> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Response {
@@ -65,10 +82,8 @@ pub async fn files_diff(session: &Session, collection_id: i64, since: i64) -> Re
         has_more: bool,
     }
     let response: Response = http::retry(|| async {
-        session
-            .api
-            .get("/collections/v2/diff")
-            .query(&[("collectionID", collection_id), ("sinceTime", since)])
+        api.get(path)
+            .query(query)
             .send()
             .await?
             .error_for_code()
@@ -117,6 +132,8 @@ pub struct Collection {
     pub magic_metadata: Option<EncryptedMetadata>,
     pub pub_magic_metadata: Option<EncryptedMetadata>,
     pub shared_magic_metadata: Option<EncryptedMetadata>,
+    #[serde(default, rename = "publicURLs")]
+    pub public_urls: Vec<PublicUrl>,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
@@ -160,6 +177,21 @@ impl Collection {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Owner {
     pub id: i64,
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicUrl {
+    pub url: String,
+    #[serde(default)]
+    pub enable_download: bool,
+    #[serde(default)]
+    pub password_enabled: bool,
+    pub nonce: Option<String>,
+    pub mem_limit: Option<u64>,
+    pub ops_limit: Option<u32>,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }

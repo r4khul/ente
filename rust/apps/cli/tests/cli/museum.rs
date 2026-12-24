@@ -123,6 +123,73 @@ fn auth_login_refresh_and_offline_export_across_processes() -> TestResult {
     })
 }
 
+#[test]
+fn public_album_links_open_without_an_account() -> TestResult {
+    Museum::run_async(|origin| async move {
+        let email = format!("public-{}@example.org", Uuid::new_v4());
+        let owner = create_account(&origin, &email).await;
+        let (album, key) = create_album(&origin, &owner, "Public album", "album").await;
+        let original = b"public original bytes";
+        let file = upload_file(&origin, &owner, album, &key, original, Some(0)).await;
+        let client = reqwest::Client::new();
+        let token = b64::encode_url_safe(&owner.secrets.token);
+        let created: Value = client
+            .post(format!("{origin}/collections/share-url"))
+            .header("x-auth-token", &token)
+            .header("x-client-package", "io.ente.photos")
+            .json(&json!({ "collectionID": album }))
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        let link = ente_collections::public_album_share_url(
+            created["result"]["url"].as_str().unwrap(),
+            &key,
+        );
+
+        let viewer = TestHome::new();
+        let host = ["--host", origin.as_str()];
+        let view = viewer.json(&["photos", "public", "view", &link, host[0], host[1]]);
+        assert_eq!(view["id"], album.to_string());
+        assert_eq!(view["name"], "Public album");
+        let listed = viewer.json(&["photos", "public", "file", "list", &link, host[0], host[1]]);
+        assert_eq!(listed.as_array().unwrap().len(), 1);
+        assert_eq!(listed[0]["id"], file.to_string());
+        assert_eq!(listed[0]["name"], "original.jpg");
+        let output_dir = tempfile::tempdir()?;
+        let path = output_dir.path().join("original.jpg");
+        let downloaded = viewer.json(&[
+            "photos",
+            "public",
+            "file",
+            "download",
+            &link,
+            "original.jpg",
+            "--output",
+            path.to_str().unwrap(),
+            host[0],
+            host[1],
+        ]);
+        assert_eq!(downloaded["bytes"], original.len());
+        assert_eq!(fs::read(&path)?, original);
+        assert_eq!(fs::read_dir(viewer.dir.path())?.count(), 0);
+
+        client
+            .delete(format!("{origin}/collections/share-url/{album}"))
+            .header("x-auth-token", &token)
+            .header("x-client-package", "io.ente.photos")
+            .send()
+            .await?
+            .error_for_status()?;
+        assert!(
+            failure(&viewer.run(&["photos", "public", "view", &link, host[0], host[1]]))
+                .contains("cannot open the public album")
+        );
+        Ok(())
+    })
+}
+
 #[cfg(unix)]
 #[test]
 fn login_save_failures_follow_the_vault_replacement() -> TestResult {

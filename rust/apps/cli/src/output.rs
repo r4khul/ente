@@ -72,6 +72,29 @@ impl TryFrom<Collection> for AlbumView {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct PublicAlbumView {
+    id: String,
+    name: String,
+    #[serde(rename = "type")]
+    kind: &'static str,
+    updated_at: String,
+}
+
+impl TryFrom<Collection> for PublicAlbumView {
+    type Error = anyhow::Error;
+
+    fn try_from(album: Collection) -> Result<Self> {
+        Ok(Self {
+            id: album.id.to_string(),
+            name: album.name,
+            kind: album.kind.name(),
+            updated_at: timestamp(album.updated_at_micros)?,
+        })
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FileView {
     id: String,
     name: String,
@@ -97,6 +120,46 @@ pub struct FileView {
 struct LocationView {
     latitude: f64,
     longitude: f64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicFileView {
+    id: String,
+    name: String,
+    #[serde(rename = "type")]
+    kind: &'static str,
+    created_at: String,
+    modified_at: Option<String>,
+    updated_at: String,
+    location: Option<LocationView>,
+    caption: Option<String>,
+    date_time: Option<String>,
+    offset_time: Option<String>,
+    duration_seconds: Option<u64>,
+    width: Option<u32>,
+    height: Option<u32>,
+}
+
+impl PublicFileView {
+    pub fn new(file: File) -> Result<Self> {
+        let view = FileView::new(file, &[])?;
+        Ok(Self {
+            id: view.id,
+            name: view.name,
+            kind: view.kind,
+            created_at: view.created_at,
+            modified_at: view.modified_at,
+            updated_at: view.updated_at,
+            location: view.location,
+            caption: view.caption,
+            date_time: view.date_time,
+            offset_time: view.offset_time,
+            duration_seconds: view.duration_seconds,
+            width: view.width,
+            height: view.height,
+        })
+    }
 }
 
 impl FileView {
@@ -252,6 +315,15 @@ pub fn album(album: &AlbumView) -> Result<()> {
     ])
 }
 
+pub fn public_album(album: &PublicAlbumView) -> Result<()> {
+    write_fields(&[
+        ("Name", escape_controls(&album.name)),
+        ("Type", type_label(album.kind).to_owned()),
+        ("Updated", album.updated_at.clone()),
+        ("ID", album.id.clone()),
+    ])
+}
+
 pub fn files(
     files: impl Iterator<Item = Result<FileView>>,
     args: &ListArgs,
@@ -270,6 +342,28 @@ pub fn files(
                 type_label(file.kind).to_owned(),
                 file.created_at,
                 file.album_ids.join(","),
+            ]
+        },
+    )
+}
+
+pub fn public_files(
+    files: impl Iterator<Item = Result<PublicFileView>>,
+    args: &ListArgs,
+    as_json: bool,
+) -> Result<()> {
+    list(
+        files,
+        args,
+        as_json,
+        ["ID", "NAME", "TYPE", "CREATED"],
+        "No files.",
+        |file| {
+            [
+                file.id,
+                escape_controls(&file.name),
+                type_label(file.kind).to_owned(),
+                file.created_at,
             ]
         },
     )

@@ -1,4 +1,5 @@
 pub mod client;
+pub mod public;
 
 use ente_core::{
     Session, b64,
@@ -92,6 +93,8 @@ pub enum Error {
     InvalidPage(&'static str),
     #[error("invalid public album link: {0}")]
     InvalidPublicLink(&'static str),
+    #[error("incorrect album password")]
+    IncorrectPassword,
 }
 
 #[cfg(test)]
@@ -184,6 +187,8 @@ mod tests {
             "https://albums.ente.com/?t=token#",
             "https://albums.ente.com/?t=token#0OIl",
             "https://albums.ente.com/?t=token#2VfUX",
+            &format!("https://albums.ente.com/?t=token#{}", "z".repeat(64)),
+            &format!("https://albums.ente.com/?t=token#{}", "ab".repeat(31)),
         ] {
             assert!(parse_public_album_share_url(url).is_err(), "{url}");
         }

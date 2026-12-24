@@ -64,9 +64,9 @@ pub enum Error {
     #[error(transparent)]
     Http(#[from] http::Error),
     #[error(
-        "HTTP 404 at /files/download/v3/{0}\nFile downloads require the v3 API. Update your Ente server or check its proxy configuration."
+        "HTTP 404 at {0}\nFile downloads require the v3 API. Update your Ente server or check its proxy configuration."
     )]
-    DownloadApiUnavailable(i64),
+    DownloadApiUnavailable(String),
     #[error(transparent)]
     Crypto(#[from] crypto::Error),
     #[error(transparent)]
@@ -85,6 +85,42 @@ pub async fn download<W: std::io::Write>(
     id: i64,
     key: &Key,
     header: &Header,
+    output: impl FnMut() -> std::io::Result<W>,
+) -> Result<W, Error> {
+    download_from(
+        &session.api,
+        &format!("/files/download/v3/{id}"),
+        key,
+        header,
+        output,
+    )
+    .await
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub async fn download_public<W: std::io::Write>(
+    api: &http::Api,
+    id: i64,
+    key: &Key,
+    header: &Header,
+    output: impl FnMut() -> std::io::Result<W>,
+) -> Result<W, Error> {
+    download_from(
+        api,
+        &format!("/public-collection/files/download/v3/{id}"),
+        key,
+        header,
+        output,
+    )
+    .await
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+async fn download_from<W: std::io::Write>(
+    api: &http::Api,
+    path: &str,
+    key: &Key,
+    header: &Header,
     mut output: impl FnMut() -> std::io::Result<W>,
 ) -> Result<W, Error> {
     use ente_core::crypto::stream::DecryptingWriter;
@@ -96,17 +132,12 @@ pub async fn download<W: std::io::Write>(
             let output = output();
             async move {
                 let output = output?;
-                let response = session
-                    .api
-                    .get(&format!("/files/download/v3/{id}"))
-                    .send()
-                    .await?;
+                let response = api.get(path).send().await?;
                 if response.status() == 404 {
-                    return Err(Error::DownloadApiUnavailable(id));
+                    return Err(Error::DownloadApiUnavailable(path.to_owned()));
                 }
                 let signed: DownloadUrl = response.error_for_code().await?.json().await?;
-                let response = session
-                    .api
+                let response = api
                     .http()
                     .get(&signed.url)
                     .send()

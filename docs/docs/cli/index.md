@@ -26,6 +26,7 @@ Run the same command again whenever you want to pick up new photos. Learn more i
 | Download the CLI, verify it, add it to my PATH, enable completion     | [Install Ente CLI](./install.md)        |
 | Log in, use a self-hosted server, keep several accounts, run headless | [Accounts](./accounts.md)               |
 | Export my library, keep the export updated, find and download a file  | [Photos](./photos.md)                   |
+| Open a public album from its link                                     | [Photos](./photos.md)                   |
 | Back up my Auth codes or show a current code                          | [Auth](./auth.md)                       |
 | Share text through a one-time link                                    | [Paste](./paste.md)                     |
 | Manage users on my own server                                         | [Administration](./admin.md)            |

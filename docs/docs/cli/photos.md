@@ -90,6 +90,16 @@ ente photos file download 1580559962386999 --output ./IMG_0001.jpg
 
 A file selector is a file ID or an exact name; when several files share a name, the CLI lists the candidates and you pick an ID. Download prints `Downloaded "IMG_0001.jpg" to ./IMG_0001.jpg.` and refuses to overwrite an existing file. A Live Photo downloads as a ZIP archive. Lists show 100 results and then print `Showing first 100 results; use --limit N or --all to see more.` on the terminal.
 
+## Open a public album link
+
+```sh
+ente photos public view "https://albums.ente.com/?t=AbCdEf#k7Qw..."
+ente photos public file list "https://albums.ente.com/?t=AbCdEf#k7Qw..."
+ente photos public file download "https://albums.ente.com/?t=AbCdEf#k7Qw..." IMG_0001.jpg --output ./IMG_0001.jpg
+```
+
+These commands need no account. Pass the full link including its `#` fragment, which holds the album key. A password-protected album uses `ENTE_CLI_PASSWORD` when set and prompts for the password otherwise; with `--no-input`, `ENTE_CLI_PASSWORD` is required. File selectors and download behaviour match `file view` and `file download`. Links from a self-hosted server need `--host` with that server's API origin, for example `--host https://api.example.org`.
+
 ## Read as JSON
 
 Lists return arrays and `view` returns one object. IDs are strings; timestamps are RFC 3339 strings in UTC.
@@ -99,11 +109,14 @@ Lists return arrays and `view` returns one object. IDs are strings; timestamps a
 | `album list`, `album view` | `id`, `name`, `type` (`album`, `folder`, `favorites`, `uncategorized`, `defaultHidden`, `quicklink`), `visibility` (`visible`, `archived`, `hidden`), `ownerId`, `updatedAt`                                                                                        |
 | `file list`, `file view`   | `id`, `name`, `type` (`image`, `video`, `livephoto`), `ownerId`, `albumIds`, `createdAt`, `updatedAt`; nullable `modifiedAt`, `location` (`latitude`, `longitude`), `caption`, `hash`, `dateTime`, `offsetTime`, `visibility`, `durationSeconds`, `width`, `height` |
 | `file download`            | `id`, `output`, `bytes`                                                                                                                                                                                                                                             |
+| `public view`              | `id`, `name`, `type`, `updatedAt`                                                                                                                                                                                                                                   |
+| `public file list`         | `id`, `name`, `type`, `createdAt`, `updatedAt`; nullable `modifiedAt`, `location`, `caption`, `dateTime`, `offsetTime`, `durationSeconds`, `width`, `height`                                                                                                        |
+| `public file download`     | `id`, `output`, `bytes`                                                                                                                                                                                                                                             |
 | `export`                   | See [Automation](./automation.md#export-summary)                                                                                                                                                                                                                    |
 
 ## Read offline
 
-`album list`, `album view`, `file list` and `file view` work with `--offline` using the metadata an earlier online run synced. An online `album list` syncs albums only; run `file list` online for each album whose files you want to read offline. Export and download need the network.
+`album list`, `album view`, `file list` and `file view` work with `--offline` using the metadata an earlier online run synced. An online `album list` syncs albums only; run `file list` online for each album whose files you want to read offline. Export, download and the `public` commands need the network.
 
 ## Limits
 

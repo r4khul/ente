@@ -1,4 +1,5 @@
 mod export;
+mod public;
 pub mod replica;
 
 use std::{io::Seek, path::Path};
@@ -21,6 +22,9 @@ pub async fn run(command: PhotosCommand, selected: Option<&str>, options: &Optio
     match command {
         PhotosCommand::Api(args) => return api::run(App::Photos, args, selected, options).await,
         PhotosCommand::Export(args) => return export::run(args, selected, options).await,
+        PhotosCommand::Public { host, command } => {
+            return public::run(command, host, selected, options).await;
+        }
         _ => {}
     }
     ensure!(
@@ -48,7 +52,9 @@ pub async fn run(command: PhotosCommand, selected: Option<&str>, options: &Optio
         );
     }
     match command {
-        PhotosCommand::Api(_) | PhotosCommand::Export(_) => unreachable!(),
+        PhotosCommand::Api(_) | PhotosCommand::Export(_) | PhotosCommand::Public { .. } => {
+            unreachable!()
+        }
         PhotosCommand::Album { command } => album(command, &replica, options),
         PhotosCommand::File { album, command } => {
             file(command, album.as_deref(), &session, &mut replica, options).await
@@ -100,6 +106,31 @@ fn album(command: AlbumCommand, replica: &Replica<'_>, options: &Options) -> Res
             }
         }
     }
+}
+
+pub(super) async fn save_download(
+    file: &files::File,
+    output: &Path,
+    options: &Options,
+    fetch: impl AsyncFnOnce(&mut tempfile::NamedTempFile) -> Result<()>,
+) -> Result<()> {
+    let parent = output
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)
+        .with_context(|| format!("cannot prepare download to {}", output.display()))?;
+    fetch(&mut temporary).await?;
+    let bytes = temporary.as_file().metadata()?.len();
+    temporary
+        .persist_noclobber(output)
+        .map_err(|error| error.error)
+        .with_context(|| format!("cannot save download to {}", output.display()))?;
+    output::action(
+        options.json,
+        &json!({ "id": file.id.to_string(), "output": output.to_string_lossy(), "bytes": bytes }),
+        &format!("Downloaded {:?} to {}.", file.name, output.display()),
+    )
 }
 
 async fn file(
@@ -205,30 +236,18 @@ async fn file(
                 "album lookup is incomplete; select an available album with --album before downloading"
             );
             let (file, _) = find(&file)?;
-            let parent = output
-                .parent()
-                .filter(|p| !p.as_os_str().is_empty())
-                .unwrap_or(Path::new("."));
-            let mut temporary = tempfile::NamedTempFile::new_in(parent)
-                .with_context(|| format!("cannot prepare download to {}", output.display()))?;
-            files::download(session, file.id, &file.key, &file.header, || {
-                let file = temporary.as_file_mut();
-                file.set_len(0)?;
-                file.rewind()?;
-                file.try_clone()
+            save_download(&file, &output, options, async |temporary| {
+                files::download(session, file.id, &file.key, &file.header, || {
+                    let file = temporary.as_file_mut();
+                    file.set_len(0)?;
+                    file.rewind()?;
+                    file.try_clone()
+                })
+                .await
+                .with_context(|| format!("cannot download file {}", file.id))?;
+                Ok(())
             })
             .await
-            .with_context(|| format!("cannot download file {}", file.id))?;
-            let bytes = temporary.as_file().metadata()?.len();
-            temporary
-                .persist_noclobber(&output)
-                .map_err(|error| error.error)
-                .with_context(|| format!("cannot save download to {}", output.display()))?;
-            output::action(
-                options.json,
-                &json!({ "id": file.id.to_string(), "output": output.to_string_lossy(), "bytes": bytes }),
-                &format!("Downloaded {:?} to {}.", file.name, output.display()),
-            )
         }
     }?;
     ensure!(!incomplete, "file results are incomplete");

@@ -69,7 +69,13 @@ pub fn decrypt(
     remote: &RemoteCollection,
     session: &Session,
 ) -> Result<(Key, Documents), ente_collections::Error> {
-    let key = remote.open_key(session)?;
+    decrypt_with(remote, remote.open_key(session)?)
+}
+
+pub fn decrypt_with(
+    remote: &RemoteCollection,
+    key: Key,
+) -> Result<(Key, Documents), ente_collections::Error> {
     let original = remote.open_name_bytes(&key)?;
     let documents = Documents {
         original,

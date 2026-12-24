@@ -392,6 +392,18 @@ Examples:
         #[command(subcommand)]
         command: FileCommand,
     },
+    #[command(about = "Read a public album from its link, without an account")]
+    Public {
+        #[arg(
+            long,
+            global = true,
+            value_name = "ORIGIN",
+            help = "Ente API server; defaults to api.ente.com"
+        )]
+        host: Option<String>,
+        #[command(subcommand)]
+        command: PublicCommand,
+    },
 }
 
 #[derive(Args)]
@@ -541,6 +553,50 @@ pub enum AlbumCommand {
     View {
         #[arg(help = "Album ID or exact name")]
         album: String,
+    },
+}
+
+const PUBLIC_HELP: &str =
+    "LINK is a public album link including its #key fragment; --host selects the API server.
+Password-protected albums use ENTE_CLI_PASSWORD when set; otherwise prompt for the album password.
+With --no-input, ENTE_CLI_PASSWORD is required for protected albums. Requires network access.";
+
+#[derive(Subcommand)]
+pub enum PublicCommand {
+    #[command(about = "Show a public album")]
+    #[command(after_long_help = PUBLIC_HELP)]
+    View {
+        #[arg(help = "Public album link")]
+        link: String,
+    },
+    #[command(about = "Read files in a public album")]
+    File {
+        #[command(subcommand)]
+        command: PublicFileCommand,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum PublicFileCommand {
+    #[command(about = "List files in a public album")]
+    #[command(after_long_help = PUBLIC_HELP)]
+    List {
+        #[arg(help = "Public album link")]
+        link: String,
+        #[command(flatten)]
+        args: ListArgs,
+    },
+    #[command(
+        about = "Download an original from a public album; Live Photos are saved as ZIP archives"
+    )]
+    #[command(after_long_help = PUBLIC_HELP)]
+    Download {
+        #[arg(help = "Public album link")]
+        link: String,
+        #[arg(help = "File ID or exact name")]
+        file: String,
+        #[arg(long, value_name = "PATH", help = "Write to this new file")]
+        output: PathBuf,
     },
 }
 
