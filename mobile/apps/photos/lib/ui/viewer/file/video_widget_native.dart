@@ -632,7 +632,7 @@ class _VideoWidgetNativeState extends State<VideoWidgetNative>
     if (!mounted ||
         controller == null ||
         path != _filePath ||
-        controller.playbackStatus == PlaybackStatus.playing) {
+        controller.playbackStatus != PlaybackStatus.paused) {
       return;
     }
     unawaited(

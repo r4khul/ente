@@ -487,7 +487,7 @@ extension PipChannelAdapter: AVPictureInPictureControllerDelegate {
         let answer: (Bool) -> Void = { [weak self] handled in
             guard !answered else { return }
             answered = true
-            self?.isRestoreAccepted = handled
+            if self?.isRestoring == true { self?.isRestoreAccepted = handled }
             if handled, self?.canRaisePlayer == true {
                 self?.beginHandBack()
             } else {

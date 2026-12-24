@@ -74,6 +74,7 @@ class _VideoWidgetMediaKitState extends State<VideoWidgetMediaKit>
   VideoController? controller;
   final _progressNotifier = ValueNotifier<double?>(null);
   bool _isAppInFG = true;
+  ({String path, Duration position})? _pendingPipClose;
   late StreamSubscription<PauseVideoEvent> pauseVideoSubscription;
   late StreamSubscription<ResumeVideoEvent> resumeVideoSubscription;
   StreamSubscription<VideoMuteChangedEvent>? _muteSubscription;
@@ -236,6 +237,11 @@ class _VideoWidgetMediaKitState extends State<VideoWidgetMediaKit>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _isAppInFG = true;
+      final pipClose = _pendingPipClose;
+      _pendingPipClose = null;
+      if (pipClose != null) {
+        unawaited(_handlePipClose(pipClose.path, pipClose.position));
+      }
     } else {
       _isAppInFG = false;
     }
@@ -468,8 +474,15 @@ class _VideoWidgetMediaKitState extends State<VideoWidgetMediaKit>
   }
 
   Future<void> _handlePipClose(String path, Duration position) async {
+    if (!_isAppInFG) {
+      _pendingPipClose = (path: path, position: position);
+      return;
+    }
     bool canKeepPosition() =>
-        mounted && path == _playingPreviewPath && !player.state.playing;
+        mounted &&
+        path == _playingPreviewPath &&
+        !player.state.playing &&
+        !player.state.completed;
     if (!canKeepPosition()) return;
     try {
       if (player.state.duration == Duration.zero) {
