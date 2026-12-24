@@ -241,8 +241,22 @@ fn coreml_provider(
 }
 
 #[cfg(any(target_os = "android", target_os = "linux", target_os = "windows"))]
+fn webgpu_provider_defaults() -> WebGPU {
+    let provider = WebGPU::default();
+    #[cfg(target_os = "android")]
+    let provider = {
+        use ort::ep::{ArbitrarilyConfigurableExecutionProvider, webgpu::ValidationMode};
+
+        provider
+            .with_arbitrary_config("enableRobustness", "1")
+            .with_validation_mode(ValidationMode::Basic)
+    };
+    provider
+}
+
+#[cfg(any(target_os = "android", target_os = "linux", target_os = "windows"))]
 fn webgpu_provider() -> ExecutionProviderDispatch {
-    let provider = WebGPU::default().with_preferred_layout(PreferredLayout::NCHW);
+    let provider = webgpu_provider_defaults().with_preferred_layout(PreferredLayout::NCHW);
     #[cfg(any(target_os = "android", target_os = "linux"))]
     let provider = provider.with_dawn_backend_type(DawnBackendType::Vulkan);
     #[cfg(target_os = "windows")]
@@ -259,7 +273,7 @@ fn ocr_webgpu_provider(prefer_nhwc: bool) -> ExecutionProviderDispatch {
     } else {
         "Vulkan"
     };
-    WebGPU::default()
+    webgpu_provider_defaults()
         .with_arbitrary_config("preferredLayout", if prefer_nhwc { "NHWC" } else { "NCHW" })
         .with_arbitrary_config("dawnBackendType", backend)
         .with_arbitrary_config("enableGraphCapture", "0")
