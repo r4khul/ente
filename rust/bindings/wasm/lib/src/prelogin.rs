@@ -1,6 +1,6 @@
 use crate::accounts::{Error as AccountsError, GeneratedKek};
 use ente_accounts::auth;
-use ente_core::{b64, crypto};
+use ente_core::{b64, crypto, urls};
 use serde::Serialize;
 use tsify::Tsify;
 use wasm_bindgen::prelude::*;
@@ -130,4 +130,9 @@ pub fn crypto_generate_key_pair() -> Result<<CryptoKeyPair as Tsify>::JsType, cr
     }
     .into_js()
     .map_err(Into::into)
+}
+
+#[wasm_bindgen(js_name = urlsNormalizeApiOrigin)]
+pub fn urls_normalize_api_origin(host: &str) -> Result<String, JsValue> {
+    urls::normalize_api_origin(host).map_err(|error| crate::js_error(&error, None))
 }

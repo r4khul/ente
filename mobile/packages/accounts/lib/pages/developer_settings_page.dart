@@ -10,10 +10,12 @@ import 'package:logging/logging.dart';
 class DeveloperSettingsPage extends StatefulWidget {
   final String Function() getCurrentEndpoint;
   final Future<void> Function(String url) setEndpoint;
+  final String Function(String url) normalizeEndpoint;
 
   const DeveloperSettingsPage({
     required this.getCurrentEndpoint,
     required this.setEndpoint,
+    required this.normalizeEndpoint,
     super.key,
   });
 
@@ -107,13 +109,9 @@ class _DeveloperSettingsPageState extends State<DeveloperSettingsPage> {
     final String url = _urlController.text;
     _logger.info("Entered endpoint: $url");
     try {
-      final uri = Uri.parse(url);
-      if (uri.scheme == "http" || uri.scheme == "https") {
-        await _ping(url);
-        await widget.setEndpoint(url);
-      } else {
-        throw const FormatException();
-      }
+      final endpoint = widget.normalizeEndpoint(url);
+      await _ping(endpoint);
+      await widget.setEndpoint(endpoint);
     } catch (e) {
       if (!mounted) {
         return;

@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import "package:flutter_svg/flutter_svg.dart";
 import 'package:locker/services/configuration.dart';
+import 'package:locker/src/rust/third_party/ente_frb_lib/urls.dart';
 import 'package:locker/ui/pages/home_page.dart';
 import "package:locker/utils/bottom_sheet_illustration.dart";
 
@@ -146,6 +147,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                     Configuration.instance.getHttpEndpoint(),
                                 setEndpoint: (url) async =>
                                     Configuration.instance.setHttpEndpoint(url),
+                                normalizeEndpoint: (url) =>
+                                    normalizeApiOrigin(host: url),
                               );
                             },
                           ),

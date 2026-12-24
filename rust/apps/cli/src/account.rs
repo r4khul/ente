@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, io::Write};
 use anyhow::{Context, Result, ensure};
 use dialoguer::{Confirm, Password, console::Term};
 use ente_accounts::{DEFAULT_API_ORIGIN, lifecycle::TwoFactorSetup, signup::Signup};
-use ente_core::{b64, crypto::Key};
+use ente_core::{b64, crypto::Key, urls::normalize_api_origin};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -241,9 +241,10 @@ pub async fn create(args: CreateArgs, options: &Options) -> Result<(State, usize
 }
 
 fn origin(host: Option<&str>) -> Result<String> {
-    host.map(api::normalize_host)
-        .transpose()
-        .map(|host| host.unwrap_or_else(|| DEFAULT_API_ORIGIN.to_owned()))
+    Ok(host
+        .map(normalize_api_origin)
+        .transpose()?
+        .unwrap_or_else(|| DEFAULT_API_ORIGIN.to_owned()))
 }
 
 fn check_creation(state: &State, origin: &str, email: &str, name: &str) -> Result<()> {

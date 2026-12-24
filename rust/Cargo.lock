@@ -2622,6 +2622,7 @@ dependencies = [
  "subtle",
  "thiserror 2.0.21",
  "tokio",
+ "url",
  "x25519-dalek",
  "zeroize",
 ]

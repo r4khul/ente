@@ -6,6 +6,7 @@ import "package:photos/core/event_bus.dart";
 import "package:photos/core/network/network.dart";
 import "package:photos/events/app_mode_changed_event.dart";
 import "package:photos/service_locator.dart";
+import "package:photos/src/rust/third_party/ente_frb_lib/urls.dart";
 import "package:photos/theme/ente_theme.dart";
 import "package:photos/ui/components/alert_bottom_sheet.dart";
 import "package:photos/ui/notification/toast.dart";
@@ -85,20 +86,13 @@ class _DeveloperSettingsPageState extends State<DeveloperSettingsPage> {
                     return;
                   }
                   try {
-                    final uri = Uri.parse(url);
-                    if ((uri.scheme == "http" || uri.scheme == "https")) {
-                      await _ping(url);
-                      await endpointConfig.setEndpoint(url);
-                      if (!context.mounted) return;
-                      showToast(
-                        context,
-                        context.strings.endpointUpdatedMessage,
-                      );
-                      if (!context.mounted) return;
-                      Navigator.of(context).pop();
-                    } else {
-                      throw const FormatException();
-                    }
+                    final origin = normalizeApiOrigin(host: url);
+                    await _ping(origin);
+                    await endpointConfig.setEndpoint(origin);
+                    if (!context.mounted) return;
+                    showToast(context, context.strings.endpointUpdatedMessage);
+                    if (!context.mounted) return;
+                    Navigator.of(context).pop();
                   } catch (e) {
                     _logger.severe("Failed to update developer endpoint", e);
                     if (!context.mounted) return;

@@ -15,6 +15,7 @@ import { useIsSmallWidth } from "ente-base/components/utils/hooks";
 import { ensureOk } from "ente-base/http";
 import { getKVS, removeKV, setKV } from "ente-base/kv";
 import log from "ente-base/log";
+import { normalizeAPIOrigin } from "ente-prelogin-wasm";
 import { useFormik } from "formik";
 import { t } from "i18next";
 import React, { useEffect, useState } from "react";
@@ -240,7 +241,10 @@ const updateAPIOrigin = async (origin: string) => {
         return;
     }
 
-    const res = await fetch(`${origin}/ping`);
+    const apiOrigin = await normalizeAPIOrigin(origin).catch((e: unknown) => {
+        throw new Error("Invalid endpoint", { cause: e });
+    });
+    const res = await fetch(`${apiOrigin}/ping`);
     ensureOk(res);
     try {
         PingResponse.parse(await res.json());
@@ -249,7 +253,7 @@ const updateAPIOrigin = async (origin: string) => {
         throw new Error("Invalid response", { cause: e });
     }
 
-    await setKV("apiOrigin", origin);
+    await setKV("apiOrigin", apiOrigin);
 };
 
 const PingResponse = z.object({ message: z.enum(["pong"]) });

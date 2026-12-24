@@ -80,3 +80,6 @@ const toB64String = (value: Uint8Array | string): string => {
     for (const byte of value) binary += String.fromCharCode(byte);
     return btoa(binary);
 };
+
+export const normalizeAPIOrigin = async (host: string) =>
+    (await wasm()).urlsNormalizeApiOrigin(host);

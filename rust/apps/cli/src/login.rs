@@ -6,7 +6,10 @@ use ente_accounts::{
     AccountsClient, AuthenticatedAccount, DEFAULT_API_ORIGIN, auth,
     login::{LoginFlow, LoginStep},
 };
-use ente_core::http::{Api, ApiConfig, Http};
+use ente_core::{
+    http::{Api, ApiConfig, Http},
+    urls::normalize_api_origin,
+};
 use serde::Deserialize;
 use uuid::Uuid;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
@@ -20,7 +23,7 @@ use crate::{
 
 pub async fn login(args: LoginArgs, options: &Options) -> Result<(State, usize)> {
     let app = args.app;
-    let host = args.host.as_deref().map(api::normalize_host).transpose()?;
+    let host = args.host.as_deref().map(normalize_api_origin).transpose()?;
     let credentials = args.input.as_deref().map(Credentials::read).transpose()?;
     let interactive = credentials.is_none() && options.can_prompt();
     ensure!(

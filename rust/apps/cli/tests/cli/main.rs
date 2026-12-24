@@ -255,13 +255,42 @@ fn reads_do_not_initialize_storage() {
 fn invalid_login_host_does_not_initialize_storage() {
     let home = TestHome::new();
     let path = home.dir.path().join("unused");
-    let output = home
-        .command(&["account", "login", "--app", "photos", "--host", "https://["])
-        .env("ENTE_CLI_HOME", &path)
-        .output()
-        .unwrap();
-    assert!(failure(&output).contains("invalid API host"));
-    assert!(!path.exists());
+    for (host, message) in [
+        ("https://[", "invalid API host"),
+        ("ftp://example.org", "host must be an HTTP or HTTPS origin"),
+        (
+            "https://user:pass@example.org",
+            "host must not contain credentials",
+        ),
+    ] {
+        let output = home
+            .command(&["account", "login", "--app", "photos", "--host", host])
+            .env("ENTE_CLI_HOME", &path)
+            .output()
+            .unwrap();
+        assert!(failure(&output).contains(message), "{host}");
+        assert!(!path.exists(), "{host}");
+    }
+}
+
+#[test]
+fn login_host_defaults_loopback_scheme_and_keeps_path_prefix() {
+    let home = TestHome::new();
+    let mut server = mockito::Server::new();
+    let ping = server
+        .mock("GET", "/ente/ping")
+        .with_status(503)
+        .expect(1)
+        .create();
+    let host = format!("{}/ente/", server.url().trim_start_matches("http://"));
+    let output = home.with_input(
+        &[
+            "account", "login", "--app", "photos", "--host", &host, "--input", "-",
+        ],
+        br#"{"email":"fixture@example.org","password":"secret"}"#,
+    );
+    assert!(failure(&output).contains("cannot reach the selected Ente server"));
+    ping.assert();
 }
 
 #[test]

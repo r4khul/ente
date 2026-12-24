@@ -5,6 +5,7 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use ente_accounts::DEFAULT_API_ORIGIN;
+use ente_core::urls::normalize_api_origin;
 use ente_paste::{Client, OpenPaste, PasteLink, PasteSession};
 use serde_json::json;
 use zeroize::Zeroizing;
@@ -42,7 +43,7 @@ pub async fn run(command: PasteCommand, options: &Options) -> Result<()> {
                 }
             });
             ente_paste::validate_text(&text)?;
-            let paste_origin = api::normalize_host(paste_origin.as_str())?;
+            let paste_origin = normalize_api_origin(paste_origin.as_str())?;
             let password = protected
                 .then(|| password::read("Paste password", true, options))
                 .transpose()?;
@@ -84,7 +85,7 @@ pub async fn run(command: PasteCommand, options: &Options) -> Result<()> {
 
 fn client(host: Option<String>) -> Result<Client> {
     Ok(Client::new(
-        api::normalize_host(host.as_deref().unwrap_or(DEFAULT_API_ORIGIN))?,
+        normalize_api_origin(host.as_deref().unwrap_or(DEFAULT_API_ORIGIN))?,
         Some(api::USER_AGENT.into()),
     )?)
 }

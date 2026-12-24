@@ -11,6 +11,7 @@ import 'package:ente_auth/app/view/app.dart';
 import 'package:ente_auth/core/configuration.dart';
 import 'package:ente_auth/events/trigger_logout_event.dart';
 import 'package:ente_auth/locale.dart';
+import 'package:ente_auth/src/rust/third_party/ente_frb_lib/urls.dart';
 import 'package:ente_auth/theme/colors.dart';
 import 'package:ente_auth/theme/ente_theme.dart';
 import 'package:ente_auth/ui/account/logout_dialog.dart';
@@ -238,6 +239,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           Configuration.instance.getHttpEndpoint(),
                       setEndpoint: (url) async =>
                           Configuration.instance.setHttpEndpoint(url),
+                      normalizeEndpoint: (url) => normalizeApiOrigin(host: url),
                     );
                   },
                 ),
