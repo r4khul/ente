@@ -197,7 +197,9 @@ class SyncService {
     } finally {
       _existingSync?.complete(successful);
       _existingSync = null;
-      _lastSyncStatusEvent = null;
+      if (_lastSyncStatusEvent?.status != SyncStatus.paused) {
+        _lastSyncStatusEvent = null;
+      }
       _logger.info("Syncing completed");
       Bus.instance.fire(SyncFinishedEvent());
     }
@@ -278,13 +280,15 @@ class SyncService {
 
     if (allowRemoteSync) {
       _logger.info("[SYNC] Starting remote sync");
-      if (!await _remoteSyncService.sync()) return false;
+      var result = await _remoteSyncService.syncForBackup();
+      if (result == RemoteSyncResult.blocked) return false;
 
       final shouldSync = await _localSyncService.syncAll();
       if (shouldSync) {
         _logger.info("[SYNC] Starting second remote sync");
-        if (!await _remoteSyncService.sync()) return false;
+        result = await _remoteSyncService.syncForBackup();
       }
+      if (result != RemoteSyncResult.success) return false;
 
       if (!isProcessBg) {
         await smartAlbumsService.syncSmartAlbums();

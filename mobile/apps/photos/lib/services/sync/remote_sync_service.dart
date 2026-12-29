@@ -45,6 +45,8 @@ import 'package:photos/utils/device_storage_error.dart';
 import 'package:photos/utils/network_util.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum RemoteSyncResult { success, incomplete, blocked }
+
 class RemoteSyncService {
   final _logger = Logger("RemoteSyncService");
   final FilesDB _db;
@@ -57,8 +59,9 @@ class RemoteSyncService {
       LocalFileUpdateService.instance;
   int _completedUploads = 0;
   int _ignoredUploads = 0;
+  int? _pausedUploadOwnerID;
   late SharedPreferences _prefs;
-  Completer<bool>? _existingSync;
+  Future<RemoteSyncResult>? _existingSync;
   bool _isExistingSyncSilent = false;
   StreamSubscription<LocalPhotosUpdatedEvent>? _localPhotosUpdatedSubscription;
 
@@ -130,7 +133,18 @@ class RemoteSyncService {
   }
 
   Future<bool> sync({bool silently = false}) async {
-    if (!_canSync()) return true;
+    final joining = _existingSync != null;
+    try {
+      return await syncForBackup(silently: silently) ==
+          RemoteSyncResult.success;
+    } catch (_) {
+      if (!joining) rethrow;
+      return false;
+    }
+  }
+
+  Future<RemoteSyncResult> syncForBackup({bool silently = false}) async {
+    if (!_canSync()) return RemoteSyncResult.success;
     final existing = _existingSync;
     if (existing != null) {
       _logger.info("Joining remote sync in progress");
@@ -138,46 +152,82 @@ class RemoteSyncService {
       if (_isExistingSyncSilent && !silently) {
         _isExistingSyncSilent = false;
       }
-      return existing.future;
+      return existing;
     }
-    final completion = Completer<bool>();
-    _existingSync = completion;
+    final running = Future.microtask(_runSync);
+    _existingSync = running;
     _isExistingSyncSilent = silently;
     _logger.info(
       "Starting remote sync " +
           (silently ? "silently" : " with status updates"),
     );
 
-    var canContinue = true;
     try {
-      canContinue = await _syncUntilIdle();
-    } catch (e, s) {
-      _logger.warning("Error executing remote sync", e, s);
-
-      if (e is NoMediaLocationAccessError) {
-        canContinue = false;
-        Bus.instance.fire(SyncStatusUpdate(SyncStatus.error, error: e));
-      } else if (isDeviceStorageFullError(e)) {
-        throw DeviceStorageFullError();
-      } else if (flagService.internalUser ||
-          // The outer sync uses these errors to update UI state.
-          {
-            UnauthorizedError,
-            NoActiveSubscriptionError,
-            WiFiUnavailableError,
-            StorageLimitExceededError,
-            DeviceStorageFullError,
-            SyncStopRequestedError,
-          }.contains(e.runtimeType)) {
-        rethrow;
-      }
+      return await running;
     } finally {
-      completion.complete(canContinue);
       _existingSync = null;
       _isExistingSyncSilent = false;
     }
-    return canContinue;
   }
+
+  Future<RemoteSyncResult> _runSync() async {
+    final ownerID = _config.getUserID();
+    final wasPaused = ownerID != null && _pausedUploadOwnerID == ownerID;
+    var notifyCompletion = false;
+    Object? failure;
+    try {
+      notifyCompletion = await _syncUntilIdle();
+    } catch (e, s) {
+      _logger.warning("Error executing remote sync", e, s);
+      if (e is NoMediaLocationAccessError) {
+        Bus.instance.fire(SyncStatusUpdate(SyncStatus.error, error: e));
+        return RemoteSyncResult.blocked;
+      }
+      if (isDeviceStorageFullError(e)) throw DeviceStorageFullError();
+      if (flagService.internalUser || _isBlockingError(e)) rethrow;
+      failure = e;
+    }
+
+    final disconnected = failure != null && _isNetworkError(failure);
+    if (disconnected || wasPaused) {
+      if (ownerID == null) return RemoteSyncResult.blocked;
+      final pending = await _hasPendingUploads(ownerID);
+      if (_config.getUserID() != ownerID) return RemoteSyncResult.blocked;
+      _pausedUploadOwnerID = pending ? ownerID : null;
+      if (pending) {
+        if (failure == null) {
+          final strings = await LanguageService.locals;
+          Bus.instance.fire(
+            SyncStatusUpdate(SyncStatus.paused, reason: strings.syncStopped),
+          );
+        } else if (disconnected) {
+          await SyncService.pauseForNetwork();
+        } else {
+          Bus.instance.fire(SyncStatusUpdate(SyncStatus.error));
+        }
+        return RemoteSyncResult.incomplete;
+      }
+    }
+    if (notifyCompletion || (wasPaused && failure == null)) {
+      Bus.instance.fire(SyncStatusUpdate(SyncStatus.completedBackup));
+    }
+    return RemoteSyncResult.success;
+  }
+
+  bool _isBlockingError(Object error) =>
+      error is UnauthorizedError ||
+      error is NoActiveSubscriptionError ||
+      error is WiFiUnavailableError ||
+      error is StorageLimitExceededError ||
+      error is DeviceStorageFullError ||
+      error is SyncStopRequestedError ||
+      error is NoMediaLocationAccessError;
+
+  bool _isNetworkError(Object error) =>
+      error is DioException &&
+      (SyncService.networkErrorTypes.contains(error.type) ||
+          (error.type == DioExceptionType.unknown &&
+              error.error is SocketException));
 
   Future<bool> _syncUntilIdle() async {
     do {
@@ -216,19 +266,7 @@ class RemoteSyncService {
       }
 
       final filesToBeUploaded = await _getFilesToBeUploaded();
-      final bool hasUploadedFiles;
-      try {
-        hasUploadedFiles = await _uploadFiles(filesToBeUploaded);
-      } on DioException catch (e, s) {
-        final lostConnection =
-            SyncService.networkErrorTypes.contains(e.type) ||
-            (e.type == DioExceptionType.unknown && e.error is SocketException);
-        if (!lostConnection || isDeviceStorageFullError(e)) rethrow;
-        _logger.warning("Upload interrupted", e, s);
-        if (!await _hasPendingUploads()) return true;
-        await SyncService.pauseForNetwork();
-        return false;
-      }
+      final hasUploadedFiles = await _uploadFiles(filesToBeUploaded);
       if (filesToBeUploaded.isNotEmpty) {
         _logger.info(
           "Files ${filesToBeUploaded.length} queued for upload, completed: "
@@ -246,23 +284,12 @@ class RemoteSyncService {
           _isExistingSyncSilent = false;
           continue;
         }
-        _logger.info("Fire backup completed event");
-        Bus.instance.fire(SyncStatusUpdate(SyncStatus.completedBackup));
-      } else {
-        if (filesToBeUploaded.isEmpty) {
-          await _uploader.removeStaleFiles();
-        }
-        if (_ignoredUploads > 0) {
-          _logger.info(
-            "Ignored $_ignoredUploads files for upload, fire "
-            "backup done",
-          );
-          Bus.instance.fire(SyncStatusUpdate(SyncStatus.completedBackup));
-        }
+      } else if (filesToBeUploaded.isEmpty) {
+        await _uploader.removeStaleFiles();
       }
-      break;
+      return hasUploadedFiles || _ignoredUploads > 0;
     } while (_canSync());
-    return true;
+    return false;
   }
 
   bool isFirstRemoteSyncDone() {
@@ -702,7 +729,9 @@ class RemoteSyncService {
     return collection.id;
   }
 
-  Future<List<EnteFile>> _getFilesToBeUploaded() async {
+  Future<List<EnteFile>> _getFilesToBeUploaded({
+    bool includeDeferredVideos = false,
+  }) async {
     // Only-new filtering happens while auto-backup mappings are created. Do
     // not apply it here; this queue also includes manually selected files.
     final List<EnteFile> originalFiles = await _db.getFilesPendingForUpload();
@@ -710,7 +739,8 @@ class RemoteSyncService {
       return originalFiles;
     }
     final bool shouldRemoveVideos =
-        !backupSettings.shouldBackupVideos() || bgWithoutResumableUpload;
+        !backupSettings.shouldBackupVideos() ||
+        (!includeDeferredVideos && bgWithoutResumableUpload);
     final ignoredIDs = await IgnoredFilesService.instance.idToIgnoreReasonMap;
     bool shouldSkipUploadFunc(EnteFile file) {
       return IgnoredFilesService.instance.shouldSkipUpload(ignoredIDs, file);
@@ -741,18 +771,24 @@ class RemoteSyncService {
         "ignored files for upload",
       );
     }
-    _sortByTime(filesToBeUploaded);
+    if (!includeDeferredVideos) _sortByTime(filesToBeUploaded);
     _logger.info("${filesToBeUploaded.length} new files to be uploaded.");
     return filesToBeUploaded;
   }
 
-  Future<bool> _hasPendingUploads() async {
-    if ((await _getFilesToBeUploaded()).isNotEmpty) return true;
-    final ownerID = _config.getUserID()!;
-    for (final id in await _db.getUploadedFileIDsToBeUpdated(ownerID)) {
-      if (await _getFileToReUpload(id, ownerID) != null) return true;
+  Future<bool> _hasPendingUploads(int ownerID) async {
+    try {
+      final pending = await _getFilesToBeUploaded(includeDeferredVideos: true);
+      if (pending.isNotEmpty) return true;
+      for (final id in await _db.getUploadedFileIDsToBeUpdated(ownerID)) {
+        if (await _getFileToReUpload(id, ownerID) != null) return true;
+      }
+      return false;
+    } catch (e, s) {
+      if (isDeviceStorageFullError(e)) throw DeviceStorageFullError();
+      _logger.warning("Could not verify pending uploads", e, s);
+      return true;
     }
-    return false;
   }
 
   Future<EnteFile?> _getFileToReUpload(int uploadedFileID, int ownerID) async {
@@ -782,7 +818,7 @@ class RemoteSyncService {
       await _uploader.checkNetworkForUpload();
       await _uploader.validateUploadEligibility();
     }
-    final List<Future> futures = [];
+    final futures = <Future<void>>[];
 
     var uploadQueue = filesToBeUploaded;
     if (Platform.isIOS &&
@@ -821,25 +857,40 @@ class RemoteSyncService {
     }
 
     try {
-      await Future.wait(futures);
-    } on InvalidFileError {
-      // Do nothing
-    } on FileSystemException {
-      // Do nothing since it's caused mostly due to concurrency issues
-      // when the foreground app deletes temporary files, interrupting a background
-      // upload
-    } on LockAlreadyAcquiredError {
-      // Do nothing
-    } on SilentlyCancelUploadsError {
-      // Do nothing
-    } on UserCancelledUploadError {
-      // Do nothing
+      await futures.wait;
+    } on ParallelWaitError<List<void>, List<AsyncError?>> catch (batch) {
+      AsyncError? failure;
+      for (final item in batch.errors.nonNulls) {
+        final error = item.error;
+        if (error is DeviceStorageFullError ||
+            isDeviceStorageFullError(error)) {
+          throw DeviceStorageFullError();
+        }
+        if (error is FileSystemException ||
+            error is LockAlreadyAcquiredError ||
+            error is SilentlyCancelUploadsError ||
+            error is UserCancelledUploadError) {
+          continue;
+        }
+        if (failure == null ||
+            (!_isBlockingError(failure.error) &&
+                (_isBlockingError(error) || _isNetworkError(error)))) {
+          failure = item;
+        }
+      }
+      if (failure != null) {
+        Error.throwWithStackTrace(failure.error, failure.stackTrace);
+      }
     }
 
     return _completedUploads > 0;
   }
 
-  void _uploadFile(EnteFile file, int collectionID, List<Future> futures) {
+  void _uploadFile(
+    EnteFile file,
+    int collectionID,
+    List<Future<void>> futures,
+  ) {
     final future = _uploader
         .upload(file, collectionID)
         .then((uploadedFile) {
@@ -848,7 +899,7 @@ class RemoteSyncService {
         .onError((error, stackTrace) {
           return _onFileUploadError(error, stackTrace, file);
         });
-    // An upload can fail while we're still queuing files, before Future.wait.
+    // An upload can fail while we're still queuing files.
     future.ignore();
     futures.add(future);
   }
@@ -895,7 +946,7 @@ class RemoteSyncService {
         _logger.warning("Invalid file error", error);
       }
     } else {
-      throw error;
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 

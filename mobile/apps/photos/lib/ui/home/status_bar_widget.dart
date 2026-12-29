@@ -53,6 +53,7 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
   late StreamSubscription<SyncStatusUpdate> _subscription;
   late StreamSubscription<NotificationEvent> _notificationSubscription;
   late StreamSubscription<ChristmasBannerEvent> _christmasBannerSubscription;
+  Timer? _hideStatusTimer;
   bool _isPausedDueToNetwork = false;
   bool _showStatus = false;
   bool _showErrorBanner = false;
@@ -68,6 +69,7 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
   void initState() {
     _subscription = Bus.instance.on<SyncStatusUpdate>().listen((event) {
       _logger.info("Received event " + event.status.toString());
+      _hideStatusTimer?.cancel();
       _isPausedDueToNetwork = event.status == SyncStatus.paused;
       if (event.status == SyncStatus.error) {
         setState(() {
@@ -82,12 +84,8 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
       }
       if (event.status == SyncStatus.completedFirstGalleryImport ||
           event.status == SyncStatus.completedBackup) {
-        Future.delayed(const Duration(milliseconds: 2000), () {
-          if (mounted) {
-            setState(() {
-              _showStatus = false;
-            });
-          }
+        _hideStatusTimer = Timer(const Duration(seconds: 2), () {
+          setState(() => _showStatus = false);
         });
       } else {
         setState(() {
@@ -117,6 +115,7 @@ class _StatusBarWidgetState extends State<StatusBarWidget> {
 
   @override
   void dispose() {
+    _hideStatusTimer?.cancel();
     _subscription.cancel();
     _notificationSubscription.cancel();
     _christmasBannerSubscription.cancel();

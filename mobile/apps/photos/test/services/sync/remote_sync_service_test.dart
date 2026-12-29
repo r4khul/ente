@@ -45,6 +45,8 @@ void main() {
     final prefs = ServiceLocator.instance.prefs;
     await prefs.setBool('ls.internal_user_disabled', true);
     await prefs.setString('remote_flags', '{}');
+    await prefs.setBool(RemoteSyncService.kHasSyncedEditTime, true);
+    await prefs.setBool(RemoteSyncService.kHasSyncedArchiveKey, true);
     AppLifecycleService.instance
       ..init(prefs)
       ..isForeground = true;
@@ -80,85 +82,88 @@ void main() {
     await fixture.reset();
     events.clear();
     local.syncAllCalls = 0;
+    local.changed = false;
     collections.synced = true;
     collections.onSync = () async {};
     uploader.cleanedUp = false;
   });
 
-  DioException disconnected() => DioException.connectionError(
+  const pausedUpload = [SyncStatus.preparingForUpload, SyncStatus.paused];
+  final disconnected = DioException.connectionError(
     requestOptions: RequestOptions(path: '/upload'),
     reason: 'Broken pipe',
   );
 
-  test(
-    'a disconnected upload pauses backup until the retry succeeds',
-    () async {
-      expect(flagService.internalUser, isFalse);
-      await fixture.file('photo', collection: 1);
-      collections.synced = false;
-      uploader.onUpload = (_) async => throw disconnected();
-
-      final owner = remote.sync();
-      final joined = backup.sync();
-      expect(await owner, isFalse);
-      expect(await joined, isFalse);
-      await pumpEventQueue();
-      expect(await fixture.pendingIDs(), ['photo']);
-      expect(events.map((e) => e.status), [
-        SyncStatus.applyingRemoteDiff,
-        SyncStatus.preparingForUpload,
-        SyncStatus.paused,
-      ]);
-      expect(events.last.reason, 'Waiting for network...');
-      expect(local.syncAllCalls, 0);
-
-      events.clear();
-      uploader.onUpload = (file) async {
-        await fixture.raw.execute(
-          'UPDATE files SET uploaded_file_id = 10 WHERE local_id = ?',
-          [file.localID],
-        );
-        return file..uploadedFileID = 10;
-      };
-      expect(await backup.sync(), isTrue);
-      await pumpEventQueue();
-      expect(await fixture.pendingIDs(), isEmpty);
-      expect(events.map((e) => e.status), [
-        SyncStatus.preparingForUpload,
-        SyncStatus.completedBackup,
-      ]);
-    },
-  );
-
-  test('an empty queue completes after applying the remote diff', () async {
-    collections.synced = false;
-    expect(await backup.sync(), isTrue);
+  Future<void> expectBackup(bool success, List<SyncStatus> statuses) async {
+    events.clear();
+    expect(await backup.sync(), success);
     await pumpEventQueue();
-    expect(uploader.cleanedUp, isTrue);
-    expect(events.map((e) => e.status), [
-      SyncStatus.applyingRemoteDiff,
-      SyncStatus.completedBackup,
-    ]);
-  });
+    expect(events.map((e) => e.status), statuses);
+  }
 
-  test('a video excluded during upload no longer blocks completion', () async {
-    collections.synced = false;
-    await fixture.file('video', collection: 1);
-    await fixture.raw.execute('UPDATE files SET file_type = 1');
-    addTearDown(() => backupSettings.setBackupVideos(true));
-    uploader.onUpload = (_) async {
-      await backupSettings.setBackupVideos(false);
-      throw disconnected();
+  test('a disconnected upload stays paused until a successful retry', () async {
+    expect(flagService.internalUser, isFalse);
+    await fixture.file('photo', collection: 1);
+    uploader.onUpload = (_) async => throw disconnected;
+
+    final owner = remote.sync();
+    await expectBackup(false, pausedUpload);
+    expect(await owner, isFalse);
+    expect(await fixture.pendingIDs(), ['photo']);
+    expect(events.last.reason, 'Waiting for network...');
+    expect(local.syncAllCalls, 1);
+
+    collections.onSync = () async => throw disconnected;
+    await expectBackup(false, [SyncStatus.paused]);
+
+    collections.onSync = () async {};
+    uploader.onUpload = (file) async {
+      await fixture.raw.execute('UPDATE files SET uploaded_file_id = 10');
+      return file..uploadedFileID = 10;
     };
-
-    expect(await backup.sync(), isTrue);
-    await pumpEventQueue();
-    expect(await fixture.pendingIDs(), ['video']);
-    expect(events.map((e) => e.status), [
-      SyncStatus.applyingRemoteDiff,
+    await expectBackup(true, [
       SyncStatus.preparingForUpload,
       SyncStatus.completedBackup,
     ]);
+    expect(await fixture.pendingIDs(), isEmpty);
+  });
+
+  test('a cancellation cannot mask a disconnected upload', () async {
+    await fixture.file('cancel', collection: 1, created: 101);
+    await fixture.file('photo', collection: 1);
+    uploader.onUpload = (file) async {
+      if (file.localID == 'cancel') throw UserCancelledUploadError();
+      throw disconnected;
+    };
+    await expectBackup(false, pausedUpload);
+    await fixture.raw.execute('UPDATE files SET collection_id = NULL');
+    await expectBackup(true, [SyncStatus.completedBackup]);
+  });
+
+  test('an empty queue completes after applying the remote diff', () async {
+    collections.synced = false;
+    await expectBackup(true, [
+      SyncStatus.applyingRemoteDiff,
+      SyncStatus.completedBackup,
+    ]);
+    expect(uploader.cleanedUp, isTrue);
+  });
+
+  test('deferring a video does not exclude it from backup', () async {
+    await fixture.file('video', collection: 1);
+    await fixture.raw.execute('UPDATE files SET file_type = 1');
+    addTearDown(() => AppLifecycleService.instance.isForeground = true);
+    addTearDown(() => backupSettings.setBackupVideos(true));
+    uploader.onUpload = (_) async {
+      AppLifecycleService.instance.isForeground = false;
+      throw disconnected;
+    };
+
+    await expectBackup(false, pausedUpload);
+    await expectBackup(false, [SyncStatus.paused]);
+    await backupSettings.setBackupVideos(false);
+    await expectBackup(true, [SyncStatus.completedBackup]);
+    expect(await fixture.pendingIDs(), ['video']);
   });
 
   Future<void> expectPermissionFailure(
@@ -197,8 +202,11 @@ void main() {
     collections.onSync = () async => throw denied;
     await expectPermissionFailure(remote.sync(silently: true), denied);
 
-    collections.onSync = () async => throw WiFiUnavailableError();
+    final wifi = WiFiUnavailableError();
+    collections.onSync = () async => throw wifi;
+    final owner = expectLater(remote.sync(silently: true), throwsA(same(wifi)));
     expect(await backup.sync(), isFalse);
+    await owner;
     await pumpEventQueue();
     expect(events.last.status, SyncStatus.paused);
   });
@@ -214,6 +222,7 @@ void main() {
   });
 
   test('missing access on the second remote sync stops backup', () async {
+    local.changed = true;
     final denied = NoMediaLocationAccessError();
     collections.onSync = () async {
       if (local.syncAllCalls == 0) throw Exception('remote failure');
@@ -226,6 +235,7 @@ void main() {
 
 class _LocalSync extends Fake implements LocalSyncService {
   int syncAllCalls = 0;
+  bool changed = false;
 
   @override
   Future<void> sync() async {}
@@ -236,7 +246,7 @@ class _LocalSync extends Fake implements LocalSyncService {
   @override
   Future<bool> syncAll() async {
     syncAllCalls++;
-    return true;
+    return changed;
   }
 }
 

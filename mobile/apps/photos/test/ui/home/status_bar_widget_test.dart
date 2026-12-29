@@ -368,6 +368,10 @@ void main() {
         hasTapAction: true,
       ),
     );
+    await fire(tester, paused);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text(paused.reason), findsOneWidget);
+    await fire(tester, completed());
     await tester.pump(const Duration(milliseconds: 1400));
     expect(indicator, findsOneWidget);
     await tester.pump(const Duration(milliseconds: 600));
