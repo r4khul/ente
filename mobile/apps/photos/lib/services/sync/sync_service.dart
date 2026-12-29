@@ -42,6 +42,12 @@ class SyncService {
 
   static const kLastStorageLimitExceededNotificationPushTime =
       "last_storage_limit_exceeded_notification_push_time";
+  static const networkErrorTypes = {
+    DioExceptionType.connectionTimeout,
+    DioExceptionType.sendTimeout,
+    DioExceptionType.receiveTimeout,
+    DioExceptionType.connectionError,
+  };
 
   SyncService._privateConstructor()
     : _localSyncService = LocalSyncService.instance,
@@ -178,21 +184,12 @@ class SyncService {
         );
         return false;
       }
-      if (e is DioException) {
-        if (e.type == DioExceptionType.connectionTimeout ||
-            e.type == DioExceptionType.sendTimeout ||
-            e.type == DioExceptionType.receiveTimeout ||
-            e.type == DioExceptionType.connectionError ||
-            e.type == DioExceptionType.unknown) {
-          Bus.instance.fire(
-            SyncStatusUpdate(
-              SyncStatus.paused,
-              reason: "Waiting for network...",
-            ),
-          );
-          _logger.severe("unable to connect", e, StackTrace.current);
-          return false;
-        }
+      if (e is DioException &&
+          (networkErrorTypes.contains(e.type) ||
+              e.type == DioExceptionType.unknown)) {
+        await pauseForNetwork();
+        _logger.severe("unable to connect", e, StackTrace.current);
+        return false;
       }
       _logger.severe("backup failed", e, StackTrace.current);
       Bus.instance.fire(SyncStatusUpdate(SyncStatus.error));
@@ -205,6 +202,13 @@ class SyncService {
       Bus.instance.fire(SyncFinishedEvent());
     }
     return successful;
+  }
+
+  static Future<void> pauseForNetwork() async {
+    final strings = await LanguageService.locals;
+    Bus.instance.fire(
+      SyncStatusUpdate(SyncStatus.paused, reason: strings.waitingForNetwork),
+    );
   }
 
   void stopSync() {

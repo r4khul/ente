@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:logging/logging.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -149,7 +150,7 @@ class RemoteSyncService {
 
     var canContinue = true;
     try {
-      await _syncUntilIdle();
+      canContinue = await _syncUntilIdle();
     } catch (e, s) {
       _logger.warning("Error executing remote sync", e, s);
 
@@ -178,7 +179,7 @@ class RemoteSyncService {
     return canContinue;
   }
 
-  Future<void> _syncUntilIdle() async {
+  Future<bool> _syncUntilIdle() async {
     do {
       final canPrepareUploadsInBackground =
           !isProcessBg || await canUseHighBandwidth();
@@ -215,7 +216,19 @@ class RemoteSyncService {
       }
 
       final filesToBeUploaded = await _getFilesToBeUploaded();
-      final hasUploadedFiles = await _uploadFiles(filesToBeUploaded);
+      final bool hasUploadedFiles;
+      try {
+        hasUploadedFiles = await _uploadFiles(filesToBeUploaded);
+      } on DioException catch (e, s) {
+        final lostConnection =
+            SyncService.networkErrorTypes.contains(e.type) ||
+            (e.type == DioExceptionType.unknown && e.error is SocketException);
+        if (!lostConnection || isDeviceStorageFullError(e)) rethrow;
+        _logger.warning("Upload interrupted", e, s);
+        if (!await _hasPendingUploads()) return true;
+        await SyncService.pauseForNetwork();
+        return false;
+      }
       if (filesToBeUploaded.isNotEmpty) {
         _logger.info(
           "Files ${filesToBeUploaded.length} queued for upload, completed: "
@@ -247,8 +260,9 @@ class RemoteSyncService {
           Bus.instance.fire(SyncStatusUpdate(SyncStatus.completedBackup));
         }
       }
-      return;
+      break;
     } while (_canSync());
+    return true;
   }
 
   bool isFirstRemoteSyncDone() {
@@ -732,6 +746,23 @@ class RemoteSyncService {
     return filesToBeUploaded;
   }
 
+  Future<bool> _hasPendingUploads() async {
+    if ((await _getFilesToBeUploaded()).isNotEmpty) return true;
+    final ownerID = _config.getUserID()!;
+    for (final id in await _db.getUploadedFileIDsToBeUpdated(ownerID)) {
+      if (await _getFileToReUpload(id, ownerID) != null) return true;
+    }
+    return false;
+  }
+
+  Future<EnteFile?> _getFileToReUpload(int uploadedFileID, int ownerID) async {
+    final files = await _db.getFilesInAllCollection(uploadedFileID, ownerID);
+    for (final file in files) {
+      if (file.canReUpload(ownerID)) return file;
+    }
+    return null;
+  }
+
   Future<bool> _uploadFiles(List<EnteFile> filesToBeUploaded) async {
     final int ownerID = _config.getUserID()!;
     final updatedFileIDs = await _db.getUploadedFileIDsToBeUpdated(ownerID);
@@ -782,26 +813,9 @@ class RemoteSyncService {
         break;
       }
       try {
-        final allFiles = await _db.getFilesInAllCollection(
-          uploadedFileID,
-          ownerID,
-        );
-        if (allFiles.isEmpty) {
-          continue;
-        }
-        EnteFile? fileInCollectionOwnedByUser;
-        for (final file in allFiles) {
-          if (file.canReUpload(ownerID)) {
-            fileInCollectionOwnedByUser = file;
-            break;
-          }
-        }
-        if (fileInCollectionOwnedByUser != null) {
-          _uploadFile(
-            fileInCollectionOwnedByUser,
-            fileInCollectionOwnedByUser.collectionID!,
-            futures,
-          );
+        final file = await _getFileToReUpload(uploadedFileID, ownerID);
+        if (file != null) {
+          _uploadFile(file, file.collectionID!, futures);
         }
       } catch (_) {}
     }
