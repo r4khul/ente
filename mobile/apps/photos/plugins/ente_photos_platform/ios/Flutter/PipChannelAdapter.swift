@@ -49,6 +49,7 @@ final class PipChannelAdapter: NSObject {
     private var isHandingBack = false
     private var handBackID = 0
     private var isRestoring = false
+    private var isRestoreAccepted = false
     private var canRaisePlayer = false
     private var startAfterStop: AVPlayerItem?
     private var startingItem: AVPlayerItem?
@@ -303,6 +304,11 @@ final class PipChannelAdapter: NSObject {
         }
     }
 
+    private func currentPositionMs() -> Int {
+        let seconds = player.currentTime().seconds
+        return seconds.isFinite ? max(Int(seconds * 1000), 0) : 0
+    }
+
     private func reportHeldPaths() {
         let paths = Set([current?.path, pendingStart?.playback.path].compactMap { $0 })
         channel.invokeMethod("held", arguments: ["paths": Array(paths)])
@@ -443,7 +449,9 @@ extension PipChannelAdapter: AVPictureInPictureControllerDelegate {
         _ pictureInPictureController: AVPictureInPictureController
     ) {
         let wasRestoring = isRestoring
+        let wasRestoreAccepted = isRestoreAccepted
         isRestoring = false
+        isRestoreAccepted = false
         if let item = startAfterStop {
             startAfterStop = nil
             cancelHandBack()
@@ -452,6 +460,11 @@ extension PipChannelAdapter: AVPictureInPictureControllerDelegate {
         }
         guard !isHandingBack else { return }
         if wasRestoring && pendingStart != nil { return }
+        if !wasRestoreAccepted, pendingStart == nil, let current {
+            channel.invokeMethod(
+                "closed", arguments: ["path": current.path, "positionMs": currentPositionMs()]
+            )
+        }
         endPendingStart(code: "CLOSED")
         tearDown()
     }
@@ -468,13 +481,13 @@ extension PipChannelAdapter: AVPictureInPictureControllerDelegate {
             completionHandler(false)
             return
         }
-        let seconds = player.currentTime().seconds
-        let positionMs = seconds.isFinite ? max(Int(seconds * 1000), 0) : 0
+        let positionMs = currentPositionMs()
 
         var answered = false
         let answer: (Bool) -> Void = { [weak self] handled in
             guard !answered else { return }
             answered = true
+            self?.isRestoreAccepted = handled
             if handled, self?.canRaisePlayer == true {
                 self?.beginHandBack()
             } else {

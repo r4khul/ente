@@ -208,6 +208,7 @@ class _VideoWidgetNativeState extends State<VideoWidgetNative>
         if (!isSupported || !mounted) return;
         _isPipSupported = true;
         EntePip.addRestoreHandler(_handlePipRestore);
+        EntePip.addCloseHandler(_handlePipClose);
         _isPlaybackReady.addListener(_publishPipState);
         _publishPipState();
       });
@@ -336,6 +337,7 @@ class _VideoWidgetNativeState extends State<VideoWidgetNative>
       EntePip.deleteWhenUnused(temporaryCopy);
     }
     EntePip.removeRestoreHandler(_handlePipRestore);
+    EntePip.removeCloseHandler(_handlePipClose);
     _isPlaybackReady.removeListener(_publishPipState);
     widget.pipController?.clear(this);
     _streamSwitchedSubscription?.cancel();
@@ -633,6 +635,21 @@ class _VideoWidgetNativeState extends State<VideoWidgetNative>
         return _syncPlayback();
       },
       pause: controller.pause,
+    );
+  }
+
+  void _handlePipClose(String path, Duration position) {
+    final controller = _controller;
+    if (!mounted ||
+        controller == null ||
+        path != _filePath ||
+        controller.playbackStatus == PlaybackStatus.playing) {
+      return;
+    }
+    unawaited(
+      controller.seekTo(position).catchError((Object e) {
+        _logger.info("Could not keep the picture in picture position: $e");
+      }),
     );
   }
 
