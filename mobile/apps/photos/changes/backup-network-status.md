@@ -1,0 +1,1 @@
+- Fixed backups showing as complete when a network interruption left photos or videos waiting to upload.

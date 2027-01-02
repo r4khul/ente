@@ -5250,6 +5250,10 @@
       }
     }
   },
+  "waitingForNetwork": "Waiting for network...",
+  "@waitingForNetwork": {
+    "description": "Backup status while uploads are paused after a network interruption"
+  },
   "waitingForVerification": "Waiting for verification...",
   "@waitingForVerification": {
     "description": "Waiting for verification message"
